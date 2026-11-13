@@ -7,7 +7,11 @@ exports.registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    const exists = await User.findOne({ email });
+    const normalizedEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+
+    const exists = await User.findOne({ email: normalizedEmail });
 
     if (exists) {
       return res.status(400).json({
@@ -19,7 +23,7 @@ exports.registerUser = async (req, res) => {
 
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
     });
 
@@ -27,23 +31,42 @@ exports.registerUser = async (req, res) => {
       expiresIn: "7d",
     });
 
-    res.json({
+    return res.json({
       _id: user._id,
       name: user.name,
       email: user.email,
       token,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Registration error:", error);
+
+    return res.status(500).json({
       message: error.message,
     });
   }
 };
+
+// Login User
 exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required",
+      });
+    }
+
+    const normalizedEmail = String(email).trim();
+
+    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const user = await User.findOne({
+      email: {
+        $regex: `^${escapedEmail}$`,
+        $options: "i",
+      },
+    });
 
     if (!user) {
       return res.status(401).json({
@@ -63,14 +86,16 @@ exports.loginUser = async (req, res) => {
       expiresIn: "7d",
     });
 
-    res.json({
+    return res.json({
       _id: user._id,
       name: user.name,
       email: user.email,
       token,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Login error:", error);
+
+    return res.status(500).json({
       message: error.message,
     });
   }

@@ -8,8 +8,6 @@ const {
   updateEnvironmentalDataByCoordinates,
 } = require("../services/environmentalService");
 
-const COMPARISON_CACHE_DURATION = 60 * 60 * 1000;
-
 const normalizeCity = (city) => {
   return String(city || "")
     .trim()
@@ -17,7 +15,7 @@ const normalizeCity = (city) => {
 };
 
 const escapeRegex = (value) => {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
 const getLatestEnvironmentalData = async (city) => {
@@ -37,7 +35,7 @@ const getLatestEnvironmentalData = async (city) => {
   });
 };
 
-// Update environmental data using city name
+// 1. Update environmental data using city name
 router.get("/update/:city", async (req, res) => {
   try {
     const city = String(req.params.city || "").trim();
@@ -66,7 +64,7 @@ router.get("/update/:city", async (req, res) => {
   }
 });
 
-// Update environmental data using GPS coordinates
+// 2. Update environmental data using GPS coordinates
 router.post("/update-by-location", async (req, res) => {
   try {
     const { city, latitude, longitude } = req.body;
@@ -109,7 +107,7 @@ router.post("/update-by-location", async (req, res) => {
   }
 });
 
-// Latest environmental data
+// 3. Get latest environmental data
 router.get("/latest/:city", async (req, res) => {
   try {
     const data = await getLatestEnvironmentalData(req.params.city);
@@ -128,7 +126,7 @@ router.get("/latest/:city", async (req, res) => {
   }
 });
 
-// Weekly environmental data
+// 4. Get weekly environmental data
 router.get("/weekly/:city", async (req, res) => {
   try {
     const sevenDaysAgo = new Date();
@@ -154,6 +152,8 @@ router.get("/weekly/:city", async (req, res) => {
       data,
     });
   } catch (error) {
+    console.error("Weekly environmental data error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -161,7 +161,7 @@ router.get("/weekly/:city", async (req, res) => {
   }
 });
 
-// Monthly environmental data
+// 5. Get monthly environmental data
 router.get("/monthly/:city", async (req, res) => {
   try {
     const thirtyDaysAgo = new Date();
@@ -187,6 +187,8 @@ router.get("/monthly/:city", async (req, res) => {
       data,
     });
   } catch (error) {
+    console.error("Monthly environmental data error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -194,7 +196,7 @@ router.get("/monthly/:city", async (req, res) => {
   }
 });
 
-// Environmental trend
+// 6. Get environmental trends
 router.get("/trend-data/:city", async (req, res) => {
   try {
     const cityRegex = new RegExp(
@@ -241,6 +243,8 @@ router.get("/trend-data/:city", async (req, res) => {
       data: trend,
     });
   } catch (error) {
+    console.error("Environmental trend error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -248,7 +252,9 @@ router.get("/trend-data/:city", async (req, res) => {
   }
 });
 
-// AQI comparison between multiple cities
+// 7. Compare AQI between multiple cities
+// Reads existing MongoDB records only.
+// Does not make external API requests.
 router.get("/compare-aqi", async (req, res) => {
   try {
     const citiesParam = req.query.cities;
@@ -298,55 +304,6 @@ router.get("/compare-aqi", async (req, res) => {
       }
     }
 
-    for (const city of uniqueCities) {
-      const cityKey = normalizeCity(city);
-      const existingData = latestByCity[cityKey];
-
-      let dataIsFresh = false;
-
-      if (existingData && existingData.timestamp) {
-        const age = Date.now() - new Date(existingData.timestamp).getTime();
-
-        dataIsFresh =
-          Number.isFinite(age) && age >= 0 && age < COMPARISON_CACHE_DURATION;
-      }
-
-      const hasCompleteAQI =
-        existingData &&
-        existingData.AQI !== null &&
-        existingData.AQI !== undefined &&
-        existingData.PM25 !== null &&
-        existingData.PM25 !== undefined &&
-        existingData.PM10 !== null &&
-        existingData.PM10 !== undefined;
-
-      if (dataIsFresh && hasCompleteAQI) {
-        console.log(`Using cached environmental data for ${city}`);
-        continue;
-      }
-
-      try {
-        console.log(`Updating environmental data for ${city}`);
-
-        const freshData = await updateEnvironmentalData(city);
-
-        if (freshData) {
-          latestByCity[cityKey] = freshData;
-        }
-      } catch (error) {
-        console.error(
-          `Unable to update environmental data for ${city}:`,
-          error.message,
-        );
-
-        // Keep the existing saved record, if available.
-        // Never substitute data belonging to another city.
-        if (!existingData) {
-          latestByCity[cityKey] = null;
-        }
-      }
-    }
-
     const comparison = uniqueCities.map((city) => {
       const data = latestByCity[normalizeCity(city)];
 
@@ -391,7 +348,7 @@ router.get("/compare-aqi", async (req, res) => {
         return -1;
       }
 
-      return Number(a.AQI) - Number(b.AQI);
+      return Number(a.AQI ?? Infinity) - Number(b.AQI ?? Infinity);
     });
 
     return res.json({

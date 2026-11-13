@@ -1,13 +1,11 @@
-import axios from "axios";
-
-const API_URL = "https://smart-carbon-tracker-backend.onrender.com/api/users/";
+import API from "./api";
 
 export const loginUser = async (data) => {
-  const response = await axios.post(API_URL + "login", data);
+  const response = await API.post("/users/login", data);
   return response.data;
 };
 
 export const registerUser = async (data) => {
-  const response = await axios.post(API_URL + "register", data);
+  const response = await API.post("/users/register", data);
   return response.data;
 };

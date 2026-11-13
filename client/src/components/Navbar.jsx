@@ -37,6 +37,11 @@ function Navbar() {
         <Link to="/dashboard" onClick={closeMenu}>
           Dashboard
         </Link>
+
+        <Link to="/travel" onClick={closeMenu}>
+          Travel Tracker
+        </Link>
+
         <Link to="/add-activity" onClick={closeMenu}>
           Add Activity
         </Link>

@@ -1,6 +1,5 @@
 const axios = require("axios");
 
-// Get AQI using city name
 const getAQIData = async (city) => {
   try {
     const geoResponse = await axios.get(
@@ -28,16 +27,10 @@ const getAQIData = async (city) => {
     );
   } catch (error) {
     console.error("AQI Error:", error.message);
-
-    throw new Error(
-      error.response?.data?.reason ||
-        error.message ||
-        "Unable to fetch air quality data",
-    );
+    throw error;
   }
 };
 
-// Get AQI directly using latitude and longitude
 const getAQIDataByCoordinates = async (
   latitude,
   longitude,
@@ -54,10 +47,20 @@ const getAQIDataByCoordinates = async (
             "us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,ozone,sulphur_dioxide",
           timezone: "auto",
         },
+        timeout: 15000,
       },
     );
 
     const data = aqiResponse.data.current;
+
+    if (
+      !data ||
+      data.us_aqi == null ||
+      data.pm2_5 == null ||
+      data.pm10 == null
+    ) {
+      throw new Error("Incomplete air quality data received");
+    }
 
     return {
       city,
@@ -70,13 +73,15 @@ const getAQIDataByCoordinates = async (
       SO2: data.sulphur_dioxide,
     };
   } catch (error) {
-    console.error("AQI Coordinate Error:", error.message);
+    if (error.response?.status === 429) {
+      console.error("Open-Meteo daily API limit reached.");
+      throw new Error(
+        "Air quality API daily limit reached. Please try again later.",
+      );
+    }
 
-    throw new Error(
-      error.response?.data?.reason ||
-        error.message ||
-        "Unable to fetch air quality data",
-    );
+    console.error("AQI Coordinate Error:", error.message);
+    throw error;
   }
 };
 

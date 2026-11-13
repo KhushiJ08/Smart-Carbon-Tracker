@@ -3,11 +3,52 @@ const Activity = require("../models/Activity");
 // Add Activity
 const addActivity = async (req, res) => {
   try {
-    const activity = await Activity.create(req.body);
+    const { category, emission, consumption, date } = req.body;
 
-    res.status(201).json(activity);
+    if (!category || emission === undefined || emission === "") {
+      return res.status(400).json({
+        success: false,
+        message: "Category and emission are required",
+      });
+    }
+
+    if (!Number.isFinite(Number(emission)) || Number(emission) < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid emission value",
+      });
+    }
+
+    if (
+      consumption !== undefined &&
+      consumption !== "" &&
+      (!Number.isFinite(Number(consumption)) || Number(consumption) < 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid consumption value",
+      });
+    }
+
+    const activity = await Activity.create({
+      userId: req.user.userId,
+      category,
+      emission: Number(emission),
+      ...(consumption !== undefined && consumption !== ""
+        ? { consumption: Number(consumption) }
+        : {}),
+      date: date || new Date(),
+    });
+
+    res.status(201).json({
+      success: true,
+      activity,
+    });
   } catch (error) {
+    console.error("Add Activity Error:", error);
+
     res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
@@ -23,6 +64,7 @@ const getActivities = async (req, res) => {
     res.status(200).json(activities);
   } catch (error) {
     res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
@@ -40,6 +82,7 @@ const getActivitiesByUser = async (req, res) => {
     res.status(200).json(activities);
   } catch (error) {
     res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
@@ -50,17 +93,23 @@ const updateActivity = async (req, res) => {
   try {
     const activity = await Activity.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
+      runValidators: true,
     });
 
     if (!activity) {
       return res.status(404).json({
+        success: false,
         message: "Activity not found",
       });
     }
 
-    res.status(200).json(activity);
+    res.status(200).json({
+      success: true,
+      activity,
+    });
   } catch (error) {
     res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
@@ -73,15 +122,18 @@ const deleteActivity = async (req, res) => {
 
     if (!activity) {
       return res.status(404).json({
+        success: false,
         message: "Activity not found",
       });
     }
 
     res.status(200).json({
+      success: true,
       message: "Activity deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
+      success: false,
       message: error.message,
     });
   }

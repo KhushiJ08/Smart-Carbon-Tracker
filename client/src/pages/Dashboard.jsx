@@ -31,8 +31,12 @@ ChartJS.register(
   Legend,
 );
 
-const API = "https://smart-carbon-tracker-backend.onrender.com";
-const TRAVEL_API = "https://smart-carbon-tracker-backend.onrender.com";
+const API =
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:5000"
+    : "https://smart-carbon-tracker-backend.onrender.com";
+
+const TRAVEL_API = API;
 
 export default function Dashboard() {
   const [activities, setActivities] = useState([]);
@@ -121,20 +125,23 @@ export default function Dashboard() {
         const transport = data
           .filter(
             (item) =>
-              item.category && item.category.toLowerCase().trim() === "transport",
+              item.category &&
+              item.category.toLowerCase().trim() === "transport",
           )
           .reduce((sum, item) => sum + Number(item.emission || 0), 0);
 
         const electricity = data
           .filter(
             (item) =>
-              item.category && item.category.toLowerCase().trim() === "electricity",
+              item.category &&
+              item.category.toLowerCase().trim() === "electricity",
           )
           .reduce((sum, item) => sum + Number(item.emission || 0), 0);
 
         const fuel = data
           .filter(
-            (item) => item.category && item.category.toLowerCase().trim() === "fuel",
+            (item) =>
+              item.category && item.category.toLowerCase().trim() === "fuel",
           )
           .reduce((sum, item) => sum + Number(item.emission || 0), 0);
 
@@ -156,7 +163,10 @@ export default function Dashboard() {
           ) {
             setPrediction(Number(predicted).toFixed(2));
           } else {
-            console.error("Unexpected prediction response:", predictionResponse.data);
+            console.error(
+              "Unexpected prediction response:",
+              predictionResponse.data,
+            );
             setPrediction("--");
           }
         } catch (error) {
@@ -212,7 +222,10 @@ export default function Dashboard() {
 
         for (const travel of records) {
           const rawEmission =
-            travel.estimatedEmission ?? travel.emission ?? travel.totalEmission ?? 0;
+            travel.estimatedEmission ??
+            travel.emission ??
+            travel.totalEmission ??
+            0;
           const emission = Number(rawEmission);
           const rawDate = travel.createdAt ?? travel.travelDate ?? travel.date;
           const date = rawDate ? new Date(rawDate) : null;
@@ -227,7 +240,8 @@ export default function Dashboard() {
             }
           }
 
-          const rawMode = travel.transportMode ?? travel.vehicleType ?? travel.mode;
+          const rawMode =
+            travel.transportMode ?? travel.vehicleType ?? travel.mode;
           const mode = typeof rawMode === "string" ? rawMode.trim() : "";
           if (mode) {
             const normalizedMode = mode.toLowerCase();
@@ -275,7 +289,10 @@ export default function Dashboard() {
 
               if (alternativeEmissions.length > 0) {
                 const lowestEmission = Math.min(...alternativeEmissions);
-                totalPotentialReduction += Math.max(0, emission - lowestEmission);
+                totalPotentialReduction += Math.max(
+                  0,
+                  emission - lowestEmission,
+                );
               }
             } catch (comparisonError) {
               console.error(

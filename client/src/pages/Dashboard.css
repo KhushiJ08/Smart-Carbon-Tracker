@@ -285,3 +285,67 @@
   position: relative;
   z-index: 2;
 }
+.travel-dashboard-section {
+  margin-bottom: 25px;
+}
+
+.travel-action-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  padding: 28px 32px;
+  margin-bottom: 35px;
+  background: rgba(15, 35, 20, 0.78);
+  border: 1px solid rgba(184, 255, 156, 0.25);
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
+}
+
+.travel-action-section h2 {
+  color: #c8f5ae;
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+.travel-action-section p {
+  color: #e0e8dc;
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.travel-action-button {
+  flex-shrink: 0;
+  background: #c8f5ae;
+  color: #142416;
+  border: none;
+  border-radius: 10px;
+  padding: 15px 24px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.travel-action-button:hover {
+  background: #b3e994;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(184, 255, 156, 0.15);
+}
+
+@media (max-width: 768px) {
+  .travel-action-section {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 22px;
+  }
+
+  .travel-action-section h2 {
+    font-size: 21px;
+  }
+
+  .travel-action-button {
+    width: 100%;
+  }
+}

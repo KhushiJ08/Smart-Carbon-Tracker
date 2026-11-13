@@ -1,342 +1,451 @@
 const axios = require("axios");
-
 const EnvironmentalData = require("../models/EnvironmentalData");
+const { getAQIDataByCoordinates } = require("./airQualityService");
 
-const { getAQIData, getAQIDataByCoordinates } = require("./airQualityService");
-
-// ======================================================
-// CACHE SETTINGS
-// ======================================================
-
-// Keep API data for 15 minutes
 const CACHE_DURATION = 15 * 60 * 1000;
+const AQI_RETRY_DELAY = 24 * 60 * 60 * 1000;
 
-// ======================================================
-// Convert Open-Meteo weather code into readable text
-// ======================================================
+const aqiRetryAfter = new Map();
 
 const getWeatherCondition = (weatherCode) => {
-  if (weatherCode === 0) {
-    return "Clear";
-  } else if (weatherCode <= 3) {
-    return "Cloudy";
-  } else if (weatherCode <= 48) {
-    return "Foggy";
-  } else if (weatherCode <= 67) {
-    return "Rain";
-  } else if (weatherCode <= 77) {
-    return "Snow";
-  } else if (weatherCode <= 82) {
-    return "Rain Showers";
-  } else if (weatherCode <= 99) {
-    return "Thunderstorm";
-  }
-
+  if (weatherCode === 0) return "Clear";
+  if (weatherCode <= 3) return "Cloudy";
+  if (weatherCode <= 48) return "Foggy";
+  if (weatherCode <= 67) return "Rain";
+  if (weatherCode <= 77) return "Snow";
+  if (weatherCode <= 82) return "Rain Showers";
+  if (weatherCode <= 99) return "Thunderstorm";
   return "Unknown";
 };
 
-// ======================================================
-// Check whether recent cached data exists
-// ======================================================
+const normalizeCity = (city) =>
+  String(city || "")
+    .trim()
+    .toLowerCase();
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const getLastSavedEnvironmentalData = async (city) => {
+  const normalizedCity = normalizeCity(city);
+
+  if (!normalizedCity) return null;
+
+  return EnvironmentalData.findOne({
+    city: {
+      $regex: `^${escapeRegex(normalizedCity)}$`,
+      $options: "i",
+    },
+  }).sort({ timestamp: -1 });
+};
 
 const getCachedEnvironmentalData = async (city) => {
-  if (!city) {
-    return null;
-  }
+  const latestData = await getLastSavedEnvironmentalData(city);
 
-  const latestData = await EnvironmentalData.findOne({
-    city: city,
-  }).sort({
-    timestamp: -1,
-  });
-
-  if (!latestData) {
-    return null;
-  }
+  if (!latestData) return null;
 
   const age = Date.now() - new Date(latestData.timestamp).getTime();
 
-  if (age <= CACHE_DURATION) {
-    console.log(`Using cached environmental data for ${city}`);
-
+  if (Number.isFinite(age) && age >= 0 && age < CACHE_DURATION) {
     return latestData;
   }
 
   return null;
 };
 
-// ======================================================
-// Get last saved data
-// Used as fallback if API temporarily fails
-// ======================================================
+const fetchWeatherByCoordinates = async (latitude, longitude) => {
+  const response = await axios.get("https://api.open-meteo.com/v1/forecast", {
+    params: {
+      latitude,
+      longitude,
+      current:
+        "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+      timezone: "auto",
+    },
+    timeout: 15000,
+  });
 
-const getLastSavedEnvironmentalData = async (city) => {
-  if (!city) {
+  if (!response.data.current) {
+    throw new Error("Weather data is unavailable");
+  }
+
+  return response.data.current;
+};
+
+const getAirQualitySafely = async (latitude, longitude, city) => {
+  const retryKey = normalizeCity(city);
+  const retryTime = aqiRetryAfter.get(retryKey) || 0;
+
+  if (Date.now() < retryTime) {
+    console.log(`Skipping AQI request for ${city}; retry is deferred.`);
     return null;
   }
 
-  const latestData = await EnvironmentalData.findOne({
-    city: city,
-  }).sort({
-    timestamp: -1,
-  });
+  try {
+    return await getAQIDataByCoordinates(latitude, longitude, city);
+  } catch (error) {
+    console.error(`AQI unavailable for ${city}:`, error.message);
 
-  return latestData;
+    const axios = require("axios");
+    const EnvironmentalData = require("../models/EnvironmentalData");
+    const { getAQIDataByCoordinates } = require("./airQualityService");
+
+    const CACHE_DURATION = 15 * 60 * 1000;
+    const AQI_RETRY_DELAY = 24 * 60 * 60 * 1000;
+
+    const aqiRetryAfter = new Map();
+
+    const getWeatherCondition = (weatherCode) => {
+      if (weatherCode === 0) return "Clear";
+      if (weatherCode <= 3) return "Cloudy";
+      if (weatherCode <= 48) return "Foggy";
+      if (weatherCode <= 67) return "Rain";
+      if (weatherCode <= 77) return "Snow";
+      if (weatherCode <= 82) return "Rain Showers";
+      if (weatherCode <= 99) return "Thunderstorm";
+      return "Unknown";
+    };
+
+    const normalizeCity = (city) =>
+      String(city || "")
+        .trim()
+        .toLowerCase();
+
+    const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const getLastSavedEnvironmentalData = async (city) => {
+      const normalizedCity = normalizeCity(city);
+
+      if (!normalizedCity) return null;
+
+      return EnvironmentalData.findOne({
+        city: {
+          $regex: `^${escapeRegex(normalizedCity)}$`,
+          $options: "i",
+        },
+      }).sort({ timestamp: -1 });
+    };
+
+    const getCachedEnvironmentalData = async (city) => {
+      const latestData = await getLastSavedEnvironmentalData(city);
+
+      if (!latestData) return null;
+
+      const age = Date.now() - new Date(latestData.timestamp).getTime();
+
+      if (Number.isFinite(age) && age >= 0 && age < CACHE_DURATION) {
+        return latestData;
+      }
+
+      return null;
+    };
+
+    const fetchWeatherByCoordinates = async (latitude, longitude) => {
+      const response = await axios.get(
+        "https://api.open-meteo.com/v1/forecast",
+        {
+          params: {
+            latitude,
+            longitude,
+            current:
+              "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+            timezone: "auto",
+          },
+          timeout: 15000,
+        },
+      );
+
+      if (!response.data.current) {
+        throw new Error("Weather data is unavailable");
+      }
+
+      return response.data.current;
+    };
+
+    const getAirQualitySafely = async (latitude, longitude, city) => {
+      const retryKey = normalizeCity(city);
+      const retryTime = aqiRetryAfter.get(retryKey) || 0;
+
+      if (Date.now() < retryTime) {
+        console.log(`Skipping AQI request for ${city}; retry is deferred.`);
+        return null;
+      }
+
+      try {
+        return await getAQIDataByCoordinates(latitude, longitude, city);
+      } catch (error) {
+        console.error(`AQI unavailable for ${city}:`, error.message);
+
+        if (
+          error.response?.status === 429 ||
+          error.message.toLowerCase().includes("limit")
+        ) {
+          aqiRetryAfter.set(retryKey, Date.now() + AQI_RETRY_DELAY);
+        }
+
+        return null;
+      }
+    };
+
+    const saveEnvironmentalRecord = async (city, latitude, longitude) => {
+      const existingData = await getLastSavedEnvironmentalData(city);
+
+      let weather = null;
+
+      try {
+        weather = await fetchWeatherByCoordinates(latitude, longitude);
+      } catch (error) {
+        console.error(`Weather unavailable for ${city}:`, error.message);
+      }
+
+      const airQuality = await getAirQualitySafely(latitude, longitude, city);
+
+      if (!weather && !existingData) {
+        throw new Error(`No weather data available for ${city}`);
+      }
+
+      const record = {
+        city,
+        temperature:
+          weather?.temperature_2m ?? existingData?.temperature ?? null,
+        humidity:
+          weather?.relative_humidity_2m ?? existingData?.humidity ?? null,
+        weather: weather
+          ? getWeatherCondition(weather.weather_code)
+          : (existingData?.weather ?? "Unknown"),
+        timestamp: new Date(),
+        AQI: airQuality?.AQI ?? existingData?.AQI ?? null,
+        PM25: airQuality?.PM25 ?? existingData?.PM25 ?? null,
+        PM10: airQuality?.PM10 ?? existingData?.PM10 ?? null,
+      };
+
+      return EnvironmentalData.create(record);
+    };
+
+    const updateEnvironmentalData = async (city) => {
+      const requestedCity = String(city || "").trim();
+
+      if (!requestedCity) {
+        throw new Error("City name is required");
+      }
+
+      const cachedData = await getCachedEnvironmentalData(requestedCity);
+
+      if (cachedData) {
+        return cachedData;
+      }
+
+      try {
+        const geoResponse = await axios.get(
+          "https://geocoding-api.open-meteo.com/v1/search",
+          {
+            params: {
+              name: requestedCity,
+              count: 10,
+              language: "en",
+              format: "json",
+            },
+            timeout: 15000,
+          },
+        );
+
+        const locations = geoResponse.data.results || [];
+
+        if (!locations.length) {
+          throw new Error(`City not found: ${requestedCity}`);
+        }
+
+        const requestedNormalized = normalizeCity(requestedCity);
+
+        const location =
+          locations.find(
+            (item) => normalizeCity(item.name) === requestedNormalized,
+          ) || locations[0];
+
+        return await saveEnvironmentalRecord(
+          location.name,
+          location.latitude,
+          location.longitude,
+        );
+      } catch (error) {
+        console.error(
+          `Environmental update failed for ${requestedCity}:`,
+          error.message,
+        );
+
+        const existingData = await getLastSavedEnvironmentalData(requestedCity);
+
+        if (existingData) {
+          console.log(
+            `Returning previously saved environmental data for ${requestedCity}.`,
+          );
+
+          return existingData;
+        }
+
+        throw error;
+      }
+    };
+
+    const updateEnvironmentalDataByCoordinates = async (
+      city,
+      latitude,
+      longitude,
+    ) => {
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        throw new Error("Valid latitude and longitude are required");
+      }
+
+      const detectedCity = String(city || "Current Location").trim();
+
+      const cachedData = await getCachedEnvironmentalData(detectedCity);
+
+      if (cachedData) {
+        return cachedData;
+      }
+
+      return saveEnvironmentalRecord(detectedCity, latitude, longitude);
+    };
+
+    module.exports = {
+      updateEnvironmentalData,
+      updateEnvironmentalDataByCoordinates,
+    };
+
+    return null;
+  }
 };
 
-// ======================================================
-// Existing city-based update
-// ======================================================
+const saveEnvironmentalRecord = async (city, latitude, longitude) => {
+  const existingData = await getLastSavedEnvironmentalData(city);
+
+  let weather = null;
+
+  try {
+    weather = await fetchWeatherByCoordinates(latitude, longitude);
+  } catch (error) {
+    console.error(`Weather unavailable for ${city}:`, error.message);
+  }
+
+  const airQuality = await getAirQualitySafely(latitude, longitude, city);
+
+  if (!weather && !existingData) {
+    throw new Error(`No weather data available for ${city}`);
+  }
+
+  const record = {
+    city,
+    temperature: weather?.temperature_2m ?? existingData?.temperature ?? null,
+    humidity: weather?.relative_humidity_2m ?? existingData?.humidity ?? null,
+    weather: weather
+      ? getWeatherCondition(weather.weather_code)
+      : (existingData?.weather ?? "Unknown"),
+    timestamp: new Date(),
+    AQI: airQuality?.AQI ?? existingData?.AQI ?? null,
+    PM25: airQuality?.PM25 ?? existingData?.PM25 ?? null,
+    PM10: airQuality?.PM10 ?? existingData?.PM10 ?? null,
+  };
+
+  return EnvironmentalData.create(record);
+};
 
 const updateEnvironmentalData = async (city) => {
+  const requestedCity = String(city || "").trim();
+
+  if (!requestedCity) {
+    throw new Error("City name is required");
+  }
+
+  const cachedData = await getCachedEnvironmentalData(requestedCity);
+
+  if (cachedData) {
+    return cachedData;
+  }
+
   try {
-    // ==================================================
-    // 0. Check 15-minute cache
-    // ==================================================
-
-    const cachedData = await getCachedEnvironmentalData(city);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    // ==================================================
-    // 1. Find city coordinates
-    // ==================================================
-
     const geoResponse = await axios.get(
       "https://geocoding-api.open-meteo.com/v1/search",
       {
         params: {
-          name: city,
-          count: 1,
+          name: requestedCity,
+          count: 10,
           language: "en",
           format: "json",
         },
+        timeout: 15000,
       },
     );
 
-    if (!geoResponse.data.results || geoResponse.data.results.length === 0) {
-      throw new Error("City not found");
+    const locations = geoResponse.data.results || [];
+
+    if (!locations.length) {
+      throw new Error(`City not found: ${requestedCity}`);
     }
 
-    const location = geoResponse.data.results[0];
+    const requestedNormalized = normalizeCity(requestedCity);
 
-    // ==================================================
-    // 2. Get weather
-    // ==================================================
+    const location =
+      locations.find(
+        (item) => normalizeCity(item.name) === requestedNormalized,
+      ) || locations[0];
 
-    const weatherResponse = await axios.get(
-      "https://api.open-meteo.com/v1/forecast",
-      {
-        params: {
-          latitude: location.latitude,
-          longitude: location.longitude,
-          current:
-            "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
-          timezone: "auto",
-        },
-      },
+    return await saveEnvironmentalRecord(
+      location.name,
+      location.latitude,
+      location.longitude,
     );
-
-    const weather = weatherResponse.data.current;
-
-    // ==================================================
-    // 3. Get AQI
-    // ==================================================
-
-    let airQuality;
-
-    try {
-      airQuality = await getAQIData(city);
-    } catch (aqiError) {
-      console.error("AQI API error:", aqiError.message);
-
-      // Try using previously saved data
-      const lastSavedData = await getLastSavedEnvironmentalData(city);
-
-      if (lastSavedData) {
-        console.log(
-          `Using last saved AQI data for ${city} because AQI API failed`,
-        );
-
-        return lastSavedData;
-      }
-
-      throw aqiError;
-    }
-
-    // ==================================================
-    // 4. Convert weather code
-    // ==================================================
-
-    const weatherCondition = getWeatherCondition(weather.weather_code);
-
-    // ==================================================
-    // 5. Save data
-    // ==================================================
-
-    const environmentalData = await EnvironmentalData.create({
-      city: location.name,
-      temperature: weather.temperature_2m,
-      humidity: weather.relative_humidity_2m,
-      AQI: airQuality.AQI,
-      PM25: airQuality.PM25,
-      PM10: airQuality.PM10,
-      weather: weatherCondition,
-      timestamp: new Date(),
-    });
-
-    console.log(`Environmental data saved for ${location.name}`);
-
-    return environmentalData;
   } catch (error) {
-    console.error("Environmental update error:", error.message);
-
-    throw new Error(
-      error.response?.data?.reason ||
-        error.message ||
-        "Unable to update environmental data",
+    console.error(
+      `Environmental update failed for ${requestedCity}:`,
+      error.message,
     );
+
+    const existingData = await getLastSavedEnvironmentalData(requestedCity);
+
+    if (existingData) {
+      console.log(
+        `Returning previously saved environmental data for ${requestedCity}.`,
+      );
+
+      return existingData;
+    }
+
+    throw error;
   }
 };
-
-// ======================================================
-// GPS / COORDINATE BASED UPDATE
-// ======================================================
 
 const updateEnvironmentalDataByCoordinates = async (
   city,
   latitude,
   longitude,
 ) => {
-  try {
-    // ==================================================
-    // Validate coordinates
-    // ==================================================
-
-    if (typeof latitude !== "number" || typeof longitude !== "number") {
-      throw new Error("Valid latitude and longitude are required");
-    }
-
-    if (latitude < -90 || latitude > 90) {
-      throw new Error("Invalid latitude");
-    }
-
-    if (longitude < -180 || longitude > 180) {
-      throw new Error("Invalid longitude");
-    }
-
-    const detectedCity = city || "Current Location";
-
-    // ==================================================
-    // 0. Check 15-minute cache
-    // ==================================================
-
-    const cachedData = await getCachedEnvironmentalData(detectedCity);
-
-    if (cachedData) {
-      console.log(
-        `Returning cached GPS environmental data for ${detectedCity}`,
-      );
-
-      return cachedData;
-    }
-
-    // ==================================================
-    // 1. Get weather directly from GPS coordinates
-    // ==================================================
-
-    const weatherResponse = await axios.get(
-      "https://api.open-meteo.com/v1/forecast",
-      {
-        params: {
-          latitude,
-          longitude,
-          current:
-            "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
-          timezone: "auto",
-        },
-      },
-    );
-
-    const weather = weatherResponse.data.current;
-
-    // ==================================================
-    // 2. Get AQI directly from GPS coordinates
-    // ==================================================
-
-    let airQuality;
-
-    try {
-      airQuality = await getAQIDataByCoordinates(
-        latitude,
-        longitude,
-        detectedCity,
-      );
-    } catch (aqiError) {
-      console.error("GPS AQI API error:", aqiError.message);
-
-      // ==================================================
-      // If AQI API fails, use previous saved data
-      // ==================================================
-
-      const lastSavedData = await getLastSavedEnvironmentalData(detectedCity);
-
-      if (lastSavedData) {
-        console.log(`Using last saved GPS AQI data for ${detectedCity}`);
-
-        return lastSavedData;
-      }
-
-      // No previous data exists
-      throw aqiError;
-    }
-
-    // ==================================================
-    // 3. Convert weather code
-    // ==================================================
-
-    const weatherCondition = getWeatherCondition(weather.weather_code);
-
-    // ==================================================
-    // 4. Save environmental data
-    // ==================================================
-
-    const environmentalData = await EnvironmentalData.create({
-      city: detectedCity,
-      temperature: weather.temperature_2m,
-      humidity: weather.relative_humidity_2m,
-      AQI: airQuality.AQI,
-      PM25: airQuality.PM25,
-      PM10: airQuality.PM10,
-      weather: weatherCondition,
-      timestamp: new Date(),
-    });
-
-    // ==================================================
-    // 5. Log successful GPS update
-    // ==================================================
-
-    console.log(
-      `Environmental data saved for ${detectedCity} (${latitude}, ${longitude})`,
-    );
-
-    return environmentalData;
-  } catch (error) {
-    console.error("Coordinate environmental update error:", error.message);
-
-    throw new Error(
-      error.response?.data?.reason ||
-        error.message ||
-        "Unable to update environmental data",
-    );
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new Error("Valid latitude and longitude are required");
   }
-};
 
-// ======================================================
-// EXPORTS
-// ======================================================
+  const detectedCity = String(city || "Current Location").trim();
+
+  const cachedData = await getCachedEnvironmentalData(detectedCity);
+
+  if (cachedData) {
+    return cachedData;
+  }
+
+  return saveEnvironmentalRecord(detectedCity, latitude, longitude);
+};
 
 module.exports = {
   updateEnvironmentalData,

@@ -1,51 +1,111 @@
 import React, { useState } from "react";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import API from "../services/api";
 
 const AddActivity = () => {
   const navigate = useNavigate();
 
   const [category, setCategory] = useState("");
   const [emission, setEmission] = useState("");
+  const [consumption, setConsumption] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const getInputLabel = () => {
+    switch (category) {
+      case "Transport":
+        return "Distance Travelled (km)";
+      case "Electricity":
+        return "Electricity Consumed (kWh)";
+      case "Fuel":
+        return "Fuel Consumed (litres)";
+      default:
+        return "";
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!category || !emission) {
-      alert("Please fill all fields");
+    if (loading) return;
+
+    if (!category || emission === "") {
+      alert("Please fill all required fields");
       return;
     }
 
-    const user = JSON.parse(localStorage.getItem("user"));
+    if (!Number.isFinite(Number(emission)) || Number(emission) < 0) {
+      alert("Please enter a valid emission value");
+      return;
+    }
 
-    if (!user) {
+    if (
+      ["Transport", "Electricity", "Fuel"].includes(category) &&
+      (consumption === "" ||
+        !Number.isFinite(Number(consumption)) ||
+        Number(consumption) < 0)
+    ) {
+      alert("Please enter a valid consumption value");
+      return;
+    }
+
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+
+    if (!user?.token) {
       alert("Please login first");
       navigate("/login");
       return;
     }
 
     try {
-      await axios.post(
-        "https://smart-carbon-tracker-backend.onrender.com/api/activities/add",
-        {
-          userId: user._id,
-          category,
-          emission: Number(emission),
-          date: new Date(),
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${user.token}`,
-          },
-        },
+      setLoading(true);
+
+      const activityData = {
+        category,
+        emission: Number(emission),
+        date: new Date(),
+      };
+
+      if (["Transport", "Electricity", "Fuel"].includes(category)) {
+        activityData.consumption = Number(consumption);
+      }
+
+      const response = await API.post("/activities/add", activityData);
+
+      console.log("Activity saved:", response.data);
+
+      alert("Activity added successfully");
+
+      navigate("/dashboard");
+    } catch (error) {
+      console.error(
+        "Add activity error:",
+        error.response?.data || error.message,
       );
 
-      alert("Activity Added Successfully");
-      navigate("/dashboard");
-    } catch (err) {
-      console.log(err);
-      alert("Failed to add activity");
+      if (error.response?.status === 401) {
+        alert("Your session has expired. Please login again.");
+        localStorage.removeItem("user");
+        navigate("/login");
+      } else {
+        alert(
+          error.response?.data?.message ||
+            "Failed to add activity. Please try again.",
+        );
+      }
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const inputStyle = {
+    padding: "12px",
+    borderRadius: "8px",
+    fontSize: "16px",
+    background: "white",
+    color: "black",
+    border: "1px solid #ccc",
+    width: "100%",
+    boxSizing: "border-box",
   };
 
   return (
@@ -59,37 +119,39 @@ const AddActivity = () => {
           "url('https://images.unsplash.com/photo-1448375240586-882707db888b')",
         backgroundSize: "cover",
         backgroundPosition: "center",
+        padding: "24px",
+        boxSizing: "border-box",
       }}
     >
       <form
         onSubmit={handleSubmit}
         style={{
-          background: "rgba(0,0,0,0.75)",
-          padding: "40px",
+          background: "rgba(0,0,0,0.82)",
+          padding: "32px",
           borderRadius: "20px",
           width: "380px",
+          maxWidth: "100%",
           display: "flex",
           flexDirection: "column",
-          gap: "18px",
+          gap: "14px",
           color: "white",
           boxShadow: "0 0 15px rgba(0,0,0,0.5)",
         }}
       >
         <h2 style={{ textAlign: "center" }}>Add Daily Activity</h2>
 
-        <label>Category</label>
+        <label htmlFor="category">Category</label>
 
         <select
+          id="category"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          style={{
-            padding: "12px",
-            borderRadius: "8px",
-            fontSize: "16px",
-            background: "white",
-            color: "black",
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setConsumption("");
           }}
+          style={inputStyle}
           required
+          disabled={loading}
         >
           <option value="">Select Category</option>
           <option value="Transport">Transport</option>
@@ -99,25 +161,43 @@ const AddActivity = () => {
           <option value="Travel">Travel</option>
         </select>
 
-        <label>Emission (kg CO₂)</label>
+        {getInputLabel() && (
+          <>
+            <label htmlFor="consumption">{getInputLabel()}</label>
+
+            <input
+              id="consumption"
+              type="number"
+              min="0"
+              step="any"
+              value={consumption}
+              onChange={(e) => setConsumption(e.target.value)}
+              placeholder={`Enter ${getInputLabel().toLowerCase()}`}
+              style={inputStyle}
+              required
+              disabled={loading}
+            />
+          </>
+        )}
+
+        <label htmlFor="emission">Emission (kg CO₂)</label>
 
         <input
+          id="emission"
           type="number"
+          min="0"
+          step="any"
           value={emission}
           onChange={(e) => setEmission(e.target.value)}
           placeholder="Enter emission"
-          style={{
-            padding: "12px",
-            borderRadius: "8px",
-            fontSize: "16px",
-            background: "white",
-            color: "black",
-          }}
+          style={inputStyle}
           required
+          disabled={loading}
         />
 
         <button
           type="submit"
+          disabled={loading}
           style={{
             padding: "14px",
             border: "none",
@@ -126,10 +206,10 @@ const AddActivity = () => {
             color: "#111",
             fontSize: "16px",
             fontWeight: "bold",
-            cursor: "pointer",
+            cursor: loading ? "not-allowed" : "pointer",
           }}
         >
-          Save Activity
+          {loading ? "Saving..." : "Save Activity"}
         </button>
       </form>
     </div>

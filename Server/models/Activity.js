@@ -14,6 +14,10 @@ const activitySchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    consumption: {
+      type: Number,
+      min: 0,
+    },
     date: {
       type: Date,
       default: Date.now,
