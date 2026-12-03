@@ -1,5 +1,117 @@
 # Smart Carbon Tracker 🌱
 
+Smart Carbon Tracker is a web-based application designed to monitor, analyze, and estimate carbon emissions generated through daily activities. It helps users understand their carbon footprint through activity tracking, data visualization, machine learning-based prediction, environmental monitoring, and sustainable travel analysis.
+
+## Project Overview
+
+The application integrates web development, data analytics, environmental data APIs, and machine learning to provide an interactive platform for carbon-emission tracking and sustainability awareness.
+
+## Features
+
+- User registration and login.
+- Activity tracking and management.
+- Carbon emission calculation.
+- Dashboard with emission summaries and visualizations.
+- AI-based carbon emission prediction.
+- Environmental monitoring.
+- Weather information.
+- Air-quality monitoring.
+- Travel route calculation.
+- Travel emission estimation.
+- Transport-mode comparison.
+- Sustainable travel recommendations.
+- Travel history management.
+
+## Technology Stack
+
+### Frontend
+
+- React.js
+- JavaScript
+- CSS
+- Chart.js
+- Axios
+
+### Backend
+
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- JWT Authentication
+
+### Machine Learning
+
+- Python
+- Scikit-learn
+- Linear Regression
+- Random Forest Regressor
+- XGBoost Regressor
+
+### External Services
+
+- Open-Meteo Weather API
+- Open-Meteo Air Quality API
+- OpenStreetMap Routing Machine (OSRM)
+
+## Project Structure
+
+```text
+Smart Carbon Tracker/
+├── client/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── services/
+│       ├── App.js
+│       ├── App.css
+│       └── index.js
+├── Server/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   ├── utils/
+│   ├── server.js
+│   └── package.json
+├── ai/
+├── docs/
+├── screenshots/
+└── README.md
+```
+
+## Application Modules
+
+### 1. User Authentication
+
+Users can register and log in to access the application.
+
+### 2. Activity Tracking
+
+Users can record and manage activities associated with carbon emissions.
+
+### 3. Dashboard
+
+The dashboard provides an overview of carbon emissions, summary metrics, visualizations, recent activities, and environmental information.
+
+### 4. Carbon Emission Prediction
+
+The machine learning module estimates carbon emissions based on activity-related input data.
+
+### 5. Environmental Monitoring
+
+The system retrieves and stores environmental information, including temperature, humidity, AQI, PM2.5, PM10, and weather conditions where available.
+
+### 6. Travel Tracker
+
+The Travel Tracker allows users to calculate routes, estimate travel emissions, compare transportation modes, and obtain sustainable travel recommendations.
+
+---
+
+# Smart Carbon Tracker 🌱
+
 An AI-powered web application designed to monitor, analyze, and predict individual carbon emissions based on daily activities.
 
 ## 1. Project Overview
@@ -74,23 +186,13 @@ The prediction model accepts three input features:
 - Electricity Consumption
 - Fuel Consumption
 
-The trained model processes these inputs and predicts the estimated carbon emission (kg CO₂).
+The trained model processes these inputs and predicts the estimated carbon emission (kg CO₂). The prediction module is implemented in Python using Scikit-learn and is integrated with the Node.js backend, enabling prediction functionality within the web application.
 
-The prediction module is implemented in Python using Scikit-learn and integrated with the Node.js backend, enabling predictions within the web application.
-
-Three regression algorithms were trained and evaluated:
-
-- Linear Regression
-- Random Forest Regressor
-- XGBoost Regressor
-
-Based on experimental evaluation, Linear Regression achieved the best predictive performance and was selected as the deployment model because of its prediction accuracy, computational efficiency, and ease of integration.
+Three regression algorithms—Linear Regression, Random Forest Regressor, and XGBoost Regressor—were trained and evaluated using the generated dataset. Based on the experimental evaluation, Linear Regression achieved the best predictive performance and was therefore selected as the deployment model due to its accuracy, computational efficiency, and ease of integration with the web application.
 
 ## 6. Dataset Description
 
-A synthetic carbon emission dataset consisting of **1,500 samples** was generated to train and evaluate the machine learning models.
-
-The dataset simulates carbon-emitting activities based on three major sources.
+A synthetic carbon emission dataset consisting of **1,500 samples** was generated to train and evaluate the machine learning models used in Smart Carbon Tracker. The dataset simulates carbon-emitting activities based on three major sources of emissions.
 
 ### Input Features
 
@@ -114,32 +216,33 @@ Carbon Emission =
 + Gaussian Noise
 ```
 
-Gaussian noise with a mean of 0 and standard deviation of approximately 2 was added to simulate measurement variations.
+Gaussian noise with mean = 0 and standard deviation approximately 2 was added to simulate measurement variations.
 
 ### Assumptions
 
-- Transportation contributes approximately 35% of total emissions.
+- Transportation contributes approximately 35% of total carbon emission.
 - Electricity consumption contributes approximately 45%.
 - Fuel consumption contributes approximately 20%.
 - User activities are assumed to be independent.
-- The generated data represents simulated household carbon-emission patterns.
+- The generated data represents simulated carbon-emission patterns.
 
 ### Why 1,500 Samples?
 
-A dataset containing 1,500 samples was selected to provide sufficient diversity for model training and evaluation while maintaining low computational cost.
+A dataset size of 1,500 samples was selected to provide sufficient diversity for model training while maintaining low computational cost. The dataset supports evaluation of multiple regression algorithms while ensuring efficient model training and testing.
 
-### Data Splitting
+## Data Splitting
 
-The dataset was divided into:
-
-- 80% training data
-- 20% testing data
-
-A fixed random seed (`random_state = 42`) was used to ensure reproducibility.
+The dataset was divided into 80% training data and 20% testing data using a fixed random seed (`random_state = 42`) to ensure reproducibility.
 
 ## 7. Model Evaluation
 
-Three regression algorithms were evaluated using the following performance metrics:
+Three regression algorithms were evaluated:
+
+- Linear Regression
+- Random Forest Regressor
+- XGBoost Regressor
+
+The following performance metrics were used:
 
 - Mean Absolute Error (MAE)
 - Root Mean Squared Error (RMSE)
@@ -179,117 +282,141 @@ Linear Regression produced the lowest prediction errors and the highest R² scor
 
 ### Discussion
 
-The experimental results demonstrate that all three regression models achieved strong predictive performance on the generated dataset.
+The experimental results demonstrate that all three regression models achieved strong predictive performance on the generated dataset. Linear Regression achieved the lowest prediction errors and the highest R² score.
 
-Linear Regression consistently outperformed the ensemble-based models by achieving the lowest prediction errors and highest R² score.
+The Model Comparison chart highlights its performance, while the Actual vs Predicted plot demonstrates agreement between observed and estimated values. The Residual Plot provides a visual representation of the model's prediction errors.
 
-The Actual vs Predicted plot indicates strong agreement between observed and estimated values, while the Residual Plot illustrates the distribution of prediction errors.
+Considering predictive accuracy and computational efficiency, Linear Regression was selected as the final deployment model.
 
-Considering predictive performance and computational efficiency, Linear Regression was selected as the final deployment model.
+---
 
-## 9. Installation and Setup
+# API Documentation
 
-### Prerequisites
+The backend exposes REST APIs for authentication, activities, carbon calculations, analytics, recommendations, weather, air quality, environmental monitoring, and travel tracking.
 
-Install the following before running the application:
+Detailed endpoint documentation is available here:
 
-- Node.js and npm
-- Python 3
-- MongoDB Atlas account
-- Git
+- [API Integration Reference](docs/API_Integration_Reference.md)
 
-### Step 1: Clone the Repository
+# Frontend Documentation
+
+The frontend is structured using reusable React components, pages, and service modules.
+
+Detailed frontend component documentation is available here:
+
+- [Frontend Component Documentation](docs/Frontend_Component_Documentation.md)
+
+# Installation and Setup
+
+## 1. Clone the Repository
 
 ```bash
 git clone https://github.com/KhushiJ08/Smart-Carbon-Tracker.git
 cd Smart-Carbon-Tracker
 ```
 
-### Step 2: Backend Setup
+## 2. Install Frontend Dependencies
+
+```bash
+cd client
+npm install
+```
+
+## 3. Install Backend Dependencies
+
+Open another terminal:
 
 ```bash
 cd Server
 npm install
 ```
 
-Configure the backend environment variables in a `.env` file.
+## 4. Environment Configuration
 
-Add the required MongoDB connection string, JWT secret, and other configuration values used by the backend.
+Configure the environment variables required by the backend.
 
-Start the backend:
+Create a `.env` file inside the `Server` directory and configure the required values for:
+
+- MongoDB connection
+- JWT authentication
+- Port configuration
+- Any required external service configuration
+
+Do not commit sensitive credentials to GitHub.
+
+## 5. Run the Backend
+
+From the `Server` directory:
 
 ```bash
 npm start
 ```
 
-### Step 3: Frontend Setup
+## 6. Run the Frontend
 
-Open another terminal:
+From the `client` directory:
 
 ```bash
-cd client
-npm install
 npm start
 ```
 
-### Step 4: AI/ML Setup
-
-Navigate to the AI module:
-
-```bash
-cd ai
-```
-
-Install the required Python dependencies using the project's dependency file, if available.
-
-The application requires the trained machine learning model and its associated prediction module.
-
-**Note:** Refer to the actual dependency files and configuration in the repository when setting up the project.
-
-## 10. Repository Structure
+The frontend will generally run locally at:
 
 ```text
-Smart-Carbon-Tracker/
-│
-├── client/
-│   └── src/
-│       ├── components/
-│       ├── pages/
-│       └── services/
-│
-├── Server/
-│   ├── controllers/
-│   ├── models/
-│   ├── routes/
-│   ├── services/
-│   └── server.js
-│
-├── ai/
-│   ├── model.py
-│   ├── model.pkl
-│   └── carbon_emissions_dataset.csv
-│
-├── docs/
-│
-├── README.md
-└── .gitignore
+http://localhost:3000
 ```
 
-*The structure above is representative; retain the actual filenames and folders present in the repository.*
+The backend will generally run locally at:
 
-## 11. Future Scope
-
-- Improve prediction accuracy using larger and real-world datasets.
-- Explore advanced machine learning and deep learning approaches.
-- Introduce personalized sustainability recommendations.
-- Enhance environmental analytics and visualization.
-- Extend the application with additional emission sources.
-- Improve mobile responsiveness and user experience.
-
-## 12. Project Repository
-
-**GitHub:** https://github.com/KhushiJ08/Smart-Carbon-Tracker
+```text
+http://localhost:5000
+```
 
 ---
 
-**Smart Carbon Tracker – Making Carbon Footprint Monitoring Smarter and More Accessible.** 🌍
+# Deployment
+
+### Frontend
+
+https://smart-carbon-tracker.onrender.com
+
+### Backend
+
+https://smart-carbon-tracker-backend.onrender.com
+
+---
+
+# Health Check
+
+The backend provides a health-check endpoint:
+
+```text
+GET /api/health
+```
+
+It returns a response indicating the backend API status.
+
+---
+
+# Repository
+
+GitHub Repository:
+
+https://github.com/KhushiJ08/Smart-Carbon-Tracker
+
+---
+
+# Documentation
+
+The project's technical documentation is organized inside the `docs` directory, including:
+
+- [API Integration Reference](docs/API_Integration_Reference.md)
+- [Frontend Component Documentation](docs/Frontend_Component_Documentation.md)
+- [AI Model Plan](docs/AI_Model_Plan.md)
+- [Week 11 Functional Testing Report](docs/Week11_Functional_Testing_Report.md)
+
+---
+
+# License
+
+Refer to the repository's LICENSE file for licensing information.
