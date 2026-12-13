@@ -136,15 +136,15 @@ The project also integrates environmental information, travel emission calculati
 
 ## 3. Technology Stack
 
-| Component | Technologies |
-|---|---|
-| Frontend | React.js, CSS |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas |
-| Machine Learning | Python, Scikit-learn |
-| Data Visualization | Chart.js |
-| API Communication | Axios, REST APIs |
-| Development Tools | VS Code, Postman, Git, GitHub |
+| Component          | Technologies                  |
+| ------------------ | ----------------------------- |
+| Frontend           | React.js, CSS                 |
+| Backend            | Node.js, Express.js           |
+| Database           | MongoDB Atlas                 |
+| Machine Learning   | Python, Scikit-learn          |
+| Data Visualization | Chart.js                      |
+| API Communication  | Axios, REST APIs              |
+| Development Tools  | VS Code, Postman, Git, GitHub |
 
 ## 4. System Architecture
 
@@ -196,11 +196,11 @@ A synthetic carbon emission dataset consisting of **1,500 samples** was generate
 
 ### Input Features
 
-| Feature | Range | Unit |
-|---|---:|---|
-| Transport | 5–50 | km/day |
-| Electricity | 10–70 | kWh/month |
-| Fuel | 2–40 | Liters/month |
+| Feature     | Range | Unit         |
+| ----------- | ----: | ------------ |
+| Transport   |  5–50 | km/day       |
+| Electricity | 10–70 | kWh/month    |
+| Fuel        |  2–40 | Liters/month |
 
 ### Target Variable
 
@@ -250,11 +250,11 @@ The following performance metrics were used:
 
 ### Experimental Results
 
-| Model | MAE | RMSE | R² Score |
-|---|---:|---:|---:|
-| **Linear Regression** | **1.551** | **1.997** | **0.9544** |
-| Random Forest Regressor | 1.765 | 2.266 | 0.9413 |
-| XGBoost Regressor | 1.740 | 2.244 | 0.9424 |
+| Model                   |       MAE |      RMSE |   R² Score |
+| ----------------------- | --------: | --------: | ---------: |
+| **Linear Regression**   | **1.551** | **1.997** | **0.9544** |
+| Random Forest Regressor |     1.765 |     2.266 |     0.9413 |
+| XGBoost Regressor       |     1.740 |     2.244 |     0.9424 |
 
 The comparative evaluation demonstrates that all three regression models achieved high predictive accuracy.
 
@@ -420,3 +420,45 @@ The project's technical documentation is organized inside the `docs` directory, 
 # License
 
 Refer to the repository's LICENSE file for licensing information.
+
+## Week 8 – Advanced Data Visualization and Analytics
+
+Week 8 extends the Smart Carbon Tracker dashboard into an interactive sustainability analytics platform. It focuses on analysing historical activity data, identifying major emission sources, comparing emission patterns, and generating downloadable reports.
+
+### Features
+
+- Daily, weekly, and monthly carbon emission trends.
+- Category-wise emission analysis.
+- Activity-wise emission analysis and top five emission-generating activities.
+- Current versus previous period comparison.
+- Preliminary sustainability score.
+- Date range and category filtering.
+- CSV carbon footprint report generation.
+- Historical emission analysis using authenticated user activity records.
+
+### Analytics Documentation
+
+The following documentation is available in the `docs` folder:
+
+- `Analytics_API_Documentation.md` – Backend analytics API details.
+- `Analytics_Methodology.md` – Emission aggregation and sustainability score methodology.
+- `Week8_Analytics_Testing_Report.md` – Testing scenarios and validation results.
+
+### Technology Stack
+
+- React.js
+- Node.js and Express.js
+- MongoDB Atlas
+- Chart.js
+- Axios
+- JWT Authentication
+
+### Units and Calculation
+
+Carbon emissions are represented in kg CO2e. Daily, weekly, and monthly analytics are calculated from recorded activity data. Category contributions and period comparisons are calculated using emission totals.
+
+The sustainability score is a preliminary project-level indicator and is not an officially certified environmental rating.
+
+### Future Scope
+
+The structured historical activity data will support future carbon emission prediction and intelligent recommendation modules.
