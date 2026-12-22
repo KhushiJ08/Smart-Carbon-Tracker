@@ -6,6 +6,7 @@ const AddActivity = () => {
   const navigate = useNavigate();
 
   const [category, setCategory] = useState("");
+  const [activity, setActivity] = useState("");
   const [emission, setEmission] = useState("");
   const [consumption, setConsumption] = useState("");
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,7 @@ const AddActivity = () => {
 
     if (loading) return;
 
-    if (!category || emission === "") {
+    if (!category || !activity.trim() || emission === "") {
       alert("Please fill all required fields");
       return;
     }
@@ -60,6 +61,7 @@ const AddActivity = () => {
       setLoading(true);
 
       const activityData = {
+        activity: activity.trim(),
         category,
         emission: Number(emission),
         date: new Date(),
@@ -160,6 +162,20 @@ const AddActivity = () => {
           <option value="Fuel">Fuel</option>
           <option value="Travel">Travel</option>
         </select>
+
+        <label htmlFor="activity">Activity Name</label>
+
+        <input
+          id="activity"
+          type="text"
+          value={activity}
+          onChange={(e) => setActivity(e.target.value)}
+          placeholder="e.g. Bus commute, Home electricity"
+          style={inputStyle}
+          maxLength={100}
+          required
+          disabled={loading}
+        />
 
         {getInputLabel() && (
           <>

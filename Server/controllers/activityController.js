@@ -3,12 +3,12 @@ const Activity = require("../models/Activity");
 // Add Activity
 const addActivity = async (req, res) => {
   try {
-    const { category, emission, consumption, date } = req.body;
+    const { activity, category, emission, consumption, date } = req.body;
 
-    if (!category || emission === undefined || emission === "") {
+    if (!activity || !category || emission === undefined || emission === "") {
       return res.status(400).json({
         success: false,
-        message: "Category and emission are required",
+        message: "Activity name, category and emission are required",
       });
     }
 
@@ -30,8 +30,9 @@ const addActivity = async (req, res) => {
       });
     }
 
-    const activity = await Activity.create({
+    const newActivity = await Activity.create({
       userId: req.user.userId,
+      activity: activity.trim(),
       category,
       emission: Number(emission),
       ...(consumption !== undefined && consumption !== ""
@@ -42,7 +43,7 @@ const addActivity = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      activity,
+      activity: newActivity,
     });
   } catch (error) {
     console.error("Add Activity Error:", error);
@@ -91,10 +92,33 @@ const getActivitiesByUser = async (req, res) => {
 // Update Activity
 const updateActivity = async (req, res) => {
   try {
-    const activity = await Activity.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
+    const allowedFields = [
+      "activity",
+      "category",
+      "emission",
+      "consumption",
+      "date",
+    ];
+
+    const updates = {};
+
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
     });
+
+    const activity = await Activity.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        userId: req.user.userId,
+      },
+      updates,
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
 
     if (!activity) {
       return res.status(404).json({
@@ -118,7 +142,10 @@ const updateActivity = async (req, res) => {
 // Delete Activity
 const deleteActivity = async (req, res) => {
   try {
-    const activity = await Activity.findByIdAndDelete(req.params.id);
+    const activity = await Activity.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.userId,
+    });
 
     if (!activity) {
       return res.status(404).json({

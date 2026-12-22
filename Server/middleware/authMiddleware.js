@@ -13,21 +13,23 @@ const protect = (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       req.user = decoded;
-      console.log("Decoded JWT user:", decoded);
 
-      next();
-      return;
+      console.log("Authenticated User:", decoded);
+
+      return next();
     } catch (error) {
+      console.error("JWT Verification Error:", error.message);
+
       return res.status(401).json({
         success: false,
-        message: "Not authorized",
+        message: "Not authorized, token failed",
       });
     }
   }
 
   return res.status(401).json({
     success: false,
-    message: "No token provided",
+    message: "Not authorized, no token provided",
   });
 };
 

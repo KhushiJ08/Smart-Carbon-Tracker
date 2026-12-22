@@ -10,6 +10,11 @@ const activitySchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    activity: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     emission: {
       type: Number,
       required: true,

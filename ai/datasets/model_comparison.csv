@@ -1,0 +1,4 @@
+Model,MAE,RMSE,R2 Score
+Moving Average,2.382,2.981,-1.824
+Linear Regression,3.63,4.036,-4.175
+Exponential Smoothing,3.774,4.147,-4.464

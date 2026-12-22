@@ -12,6 +12,15 @@ const API = axios.create({
 
 API.interceptors.request.use(
   (config) => {
+    const isAuthRequest =
+      config.url?.includes("/users/login") ||
+      config.url?.includes("/users/register");
+
+    if (isAuthRequest) {
+      delete config.headers.Authorization;
+      return config;
+    }
+
     try {
       const user = JSON.parse(localStorage.getItem("user") || "null");
 

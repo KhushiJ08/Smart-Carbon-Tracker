@@ -1,5 +1,5 @@
 import "./Dashboard.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import axios from "axios";
 
 import {
@@ -39,11 +39,42 @@ const API =
 const TRAVEL_API = API;
 
 export default function Dashboard() {
+  const loadAnalyticsRef = useRef(null);
   const [activities, setActivities] = useState([]);
+
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [filteredActivities, setFilteredActivities] = useState([]);
+
+  const [categoryAnalytics, setCategoryAnalytics] = useState([]);
+  const [topActivities, setTopActivities] = useState([]);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [carbonScore, setCarbonScore] = useState(null);
+  const [weeklyComparison, setWeeklyComparison] = useState(null);
+  const [monthlyComparison, setMonthlyComparison] = useState(null);
+
+  const [dailyTrends, setDailyTrends] = useState({
+    labels: [],
+    values: [],
+  });
+
+  const [weeklyTrends, setWeeklyTrends] = useState({
+    labels: [],
+    values: [],
+  });
+
+  const [monthlyTrends, setMonthlyTrends] = useState({
+    labels: [],
+    values: [],
+  });
 
   const [todayEmission, setTodayEmission] = useState(0);
   const [weekEmission, setWeekEmission] = useState(0);
   const [prediction, setPrediction] = useState("--");
+  const [weeklyForecast, setWeeklyForecast] = useState(null);
+  const [forecastLoading, setForecastLoading] = useState(true);
+  const [forecastError, setForecastError] = useState("");
 
   const [todayTravelEmission, setTodayTravelEmission] = useState(0);
   const [weeklyTravelEmission, setWeeklyTravelEmission] = useState(0);
@@ -96,6 +127,7 @@ export default function Dashboard() {
         const data = response.data || [];
 
         setActivities(data);
+        setFilteredActivities(data);
 
         // -------------------------------------------------
         // TOTAL WEEKLY EMISSION
@@ -171,7 +203,6 @@ export default function Dashboard() {
           }
         } catch (error) {
           console.log("Prediction error:", error);
-
           setPrediction("--");
         }
       } catch (error) {
@@ -180,6 +211,136 @@ export default function Dashboard() {
     };
 
     loadActivities();
+
+    // =====================================================
+    // LOAD ANALYTICS DATA
+    // =====================================================
+
+    const loadAnalytics = async (
+      filterStartDate = "",
+      filterEndDate = "",
+      filterCategory = "All",
+    ) => {
+      try {
+        setAnalyticsLoading(true);
+
+        const params = {};
+
+        if (filterStartDate) params.startDate = filterStartDate;
+        if (filterEndDate) params.endDate = filterEndDate;
+        if (filterCategory !== "All") {
+          params.category = filterCategory;
+        }
+
+        const config = {
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+          },
+          params,
+        };
+
+        // CATEGORY ANALYTICS
+
+        const categoryResponse = await axios.get(
+          `${API}/api/analytics/category`,
+          config,
+        );
+
+        // TOP ACTIVITIES
+
+        const topActivitiesResponse = await axios.get(
+          `${API}/api/analytics/top-activities`,
+          config,
+        );
+
+        // CARBON SUSTAINABILITY SCORE
+
+        const scoreResponse = await axios.get(
+          `${API}/api/analytics/score`,
+          config,
+        );
+
+        setCarbonScore(scoreResponse.data);
+
+        // DAILY, WEEKLY AND MONTHLY TRENDS
+
+        const [dailyResponse, weeklyResponse, monthlyResponse] =
+          await Promise.all([
+            axios.get(`${API}/api/analytics/trends?period=daily`, config),
+
+            axios.get(`${API}/api/analytics/trends?period=weekly`, config),
+
+            axios.get(`${API}/api/analytics/trends?period=monthly`, config),
+          ]);
+
+        setDailyTrends({
+          labels: dailyResponse.data.labels || [],
+          values: dailyResponse.data.values || [],
+        });
+
+        setWeeklyTrends({
+          labels: weeklyResponse.data.labels || [],
+          values: weeklyResponse.data.values || [],
+        });
+
+        setMonthlyTrends({
+          labels: monthlyResponse.data.labels || [],
+          values: monthlyResponse.data.values || [],
+        });
+
+        // WEEKLY COMPARISON
+
+        try {
+          const weeklyComparisonResponse = await axios.get(
+            `${API}/api/analytics/comparison?period=weekly`,
+            config,
+          );
+
+          console.log("Weekly Comparison:", weeklyComparisonResponse.data);
+
+          setWeeklyComparison(weeklyComparisonResponse.data);
+        } catch (error) {
+          console.error(
+            "Weekly Comparison API Error:",
+            error.response?.status,
+            error.response?.data || error.message,
+          );
+        }
+
+        // MONTHLY COMPARISON
+
+        try {
+          const monthlyComparisonResponse = await axios.get(
+            `${API}/api/analytics/comparison?period=monthly`,
+            config,
+          );
+
+          console.log("Monthly Comparison:", monthlyComparisonResponse.data);
+
+          setMonthlyComparison(monthlyComparisonResponse.data);
+        } catch (error) {
+          console.error(
+            "Monthly Comparison API Error:",
+            error.response?.status,
+            error.response?.data || error.message,
+          );
+        }
+
+        setCategoryAnalytics(categoryResponse.data.categories || []);
+
+        setTopActivities(topActivitiesResponse.data.topActivities || []);
+      } catch (error) {
+        console.error(
+          "Analytics loading error:",
+          error.response?.data || error.message,
+        );
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    };
+
+    loadAnalyticsRef.current = loadAnalytics;
+    loadAnalytics();
 
     // =====================================================
     // LOAD TRAVEL DATA
@@ -677,7 +838,62 @@ export default function Dashboard() {
   };
 
   const sustainabilityScore = calculateSustainabilityScore();
+  const applyFilters = () => {
+    let result = [...activities];
 
+    if (startDate) {
+      result = result.filter((item) => {
+        const date = new Date(item.date || item.createdAt);
+        return date >= new Date(`${startDate}T00:00:00`);
+      });
+    }
+
+    if (endDate) {
+      result = result.filter((item) => {
+        const date = new Date(item.date || item.createdAt);
+        return date <= new Date(`${endDate}T23:59:59`);
+      });
+    }
+
+    if (selectedCategory !== "All") {
+      result = result.filter((item) => item.category === selectedCategory);
+    }
+
+    setFilteredActivities(result);
+  };
+
+  const handleRefresh = () => {
+    window.location.reload();
+  };
+
+  const handleDownloadReport = async () => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user"));
+
+      const response = await axios.get(`${API}/api/analytics/report`, {
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+        },
+        responseType: "blob",
+      });
+
+      const url = window.URL.createObjectURL(
+        new Blob([response.data], { type: "text/csv" }),
+      );
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Smart_Carbon_Analytics_Report.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Report download error:", error);
+      alert("Unable to download the report. Please try again.");
+    }
+  };
   // =====================================================
   // ENVIRONMENTAL RECOMMENDATIONS
   // =====================================================
@@ -831,7 +1047,44 @@ export default function Dashboard() {
   // =====================================================
   // CHART OPTIONS
   // =====================================================
+  const dailyEmissionData = {
+    labels: dailyTrends.labels,
+    datasets: [
+      {
+        label: "Daily Emissions (kg CO₂e)",
+        data: dailyTrends.values,
+        tension: 0.3,
+        borderWidth: 3,
+        pointRadius: 4,
+      },
+    ],
+  };
 
+  const weeklyEmissionData = {
+    labels: weeklyTrends.labels,
+    datasets: [
+      {
+        label: "Weekly Emissions (kg CO₂e)",
+        data: weeklyTrends.values,
+        tension: 0.3,
+        borderWidth: 3,
+        pointRadius: 4,
+      },
+    ],
+  };
+
+  const monthlyEmissionData = {
+    labels: monthlyTrends.labels,
+    datasets: [
+      {
+        label: "Monthly Emissions (kg CO₂e)",
+        data: monthlyTrends.values,
+        tension: 0.3,
+        borderWidth: 3,
+        pointRadius: 4,
+      },
+    ],
+  };
   const chartOptions = {
     responsive: true,
 
@@ -894,6 +1147,150 @@ export default function Dashboard() {
   };
 
   // =====================================================
+  // PERSONALIZED WEEKLY AI FORECAST
+  // =====================================================
+
+  useEffect(() => {
+    const loadPersonalizedForecast = async () => {
+      try {
+        const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+        if (!user.token) {
+          setForecastError(
+            "Please log in again to view your personalized forecast.",
+          );
+          setForecastLoading(false);
+          return;
+        }
+
+        const response = await axios.get(
+          `${API}/api/predictions/personalized`,
+          {
+            headers: {
+              Authorization: `Bearer ${user.token}`,
+            },
+            timeout: 30000,
+          },
+        );
+
+        if (
+          response.data?.success &&
+          Array.isArray(response.data.daily_forecast)
+        ) {
+          setWeeklyForecast(response.data);
+          setForecastError("");
+        } else {
+          setForecastError(
+            response.data?.message || "Forecast data is unavailable.",
+          );
+        }
+      } catch (error) {
+        console.error("Personalized forecast error:", error);
+        setForecastError(
+          error.response?.data?.message ||
+            "Unable to load personalized forecast. Please try refreshing.",
+        );
+      } finally {
+        setForecastLoading(false);
+      }
+    };
+
+    loadPersonalizedForecast();
+  }, []);
+
+  const forecastChartData = {
+    labels:
+      weeklyForecast?.daily_forecast?.map((item) =>
+        new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        }),
+      ) || [],
+    datasets: [
+      {
+        label: "Predicted emissions (kg CO₂)",
+        data:
+          weeklyForecast?.daily_forecast?.map((item) =>
+            Number(item.predicted_emission),
+          ) || [],
+        borderColor: "#7CFC8A",
+        backgroundColor: "rgba(124, 252, 138, 0.2)",
+        pointBackgroundColor: "#7CFC8A",
+        pointBorderColor: "#ffffff",
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        borderWidth: 3,
+        tension: 0.3,
+        fill: false,
+      },
+    ],
+  };
+  const forecastChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: true,
+        position: "top",
+        labels: {
+          color: "#ffffff",
+        },
+      },
+      tooltip: {
+        callbacks: {
+          label: (context) => `${Number(context.parsed.y).toFixed(2)} kg CO₂`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: "#ffffff",
+        },
+        grid: {
+          color: "rgba(255,255,255,0.1)",
+        },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: {
+          color: "#ffffff",
+        },
+        grid: {
+          color: "rgba(255,255,255,0.1)",
+        },
+        title: {
+          display: true,
+          text: "Predicted emissions (kg CO₂)",
+          color: "#ffffff",
+        },
+      },
+    },
+  };
+
+  const forecastValues =
+    weeklyForecast?.daily_forecast
+      ?.map((item) => Number(item.predicted_emission))
+      .filter(Number.isFinite) || [];
+  const forecastMean = forecastValues.length
+    ? forecastValues.reduce((sum, value) => sum + value, 0) /
+      forecastValues.length
+    : 0;
+  const forecastStdDev = forecastValues.length
+    ? Math.sqrt(
+        forecastValues.reduce(
+          (sum, value) => sum + (value - forecastMean) ** 2,
+          0,
+        ) / forecastValues.length,
+      )
+    : 0;
+  const forecastAlertThreshold = forecastMean + 2 * forecastStdDev;
+  const forecastAlerts =
+    weeklyForecast?.daily_forecast?.filter(
+      (item) => Number(item.predicted_emission) > forecastAlertThreshold,
+    ) || [];
+
+  // =====================================================
   // DASHBOARD
   // =====================================================
 
@@ -917,6 +1314,62 @@ export default function Dashboard() {
               CARBON SUMMARY
           ================================================= */}
 
+          <div className="glass-card analytics-filter-section">
+            <h2>Advanced Analytics Filters</h2>
+
+            <div className="analytics-filter-controls">
+              <div>
+                <label>Start Date</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label>End Date</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label>Category</label>
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Electricity">Electricity</option>
+                  <option value="Fuel">Fuel</option>
+                  <option value="Food">Food</option>
+                  <option value="Travel">Travel</option>
+                </select>
+              </div>
+
+              <button onClick={applyFilters}>Apply Filters</button>
+
+              <button
+                onClick={() => {
+                  setStartDate("");
+                  setEndDate("");
+                  setSelectedCategory("All");
+                  setFilteredActivities(activities);
+                }}
+              >
+                Reset
+              </button>
+              <button onClick={handleRefresh}>Refresh Dashboard</button>
+
+              <button onClick={handleDownloadReport}>
+                Download CSV Report
+              </button>
+            </div>
+          </div>
           <div className="summary-section">
             <SummaryCard
               title="Today's Emission"
@@ -931,6 +1384,116 @@ export default function Dashboard() {
             <SummaryCard title="Prediction" value={`${prediction} kg CO₂`} />
 
             <SummaryCard title="Goal" value={`${goal} kg CO₂`} />
+          </div>
+
+          {/* =================================================
+              PERSONALIZED AI WEEKLY FORECAST
+          ================================================= */}
+
+          <div className="environment-section ai-forecast-section">
+            <h2 className="environment-title">
+              🤖 Personalized AI Emission Forecast
+            </h2>
+            <p className="environment-subtitle">
+              A seven-day forecast generated from your recorded activity
+              history.
+            </p>
+
+            {forecastLoading ? (
+              <div className="glass-card ai-forecast-message">
+                Loading your personalized forecast...
+              </div>
+            ) : forecastError ? (
+              <div className="glass-card ai-forecast-message">
+                {forecastError}
+              </div>
+            ) : weeklyForecast ? (
+              <>
+                <div className="summary-section ai-forecast-summary">
+                  <SummaryCard
+                    title="Predicted Next 7 Days"
+                    value={`${Number(weeklyForecast.predicted_week_emissions).toFixed(2)} kg CO₂`}
+                  />
+                  <SummaryCard
+                    title="Daily Predicted Average"
+                    value={`${Number(weeklyForecast.average_daily_predicted_emissions).toFixed(2)} kg CO₂`}
+                  />
+                  <SummaryCard
+                    title="Expected Change"
+                    value={`${Number(weeklyForecast.expected_change_percent) > 0 ? "+" : ""}${Number(weeklyForecast.expected_change_percent).toFixed(2)}%`}
+                  />
+                  <SummaryCard
+                    title="Emission Trend"
+                    value={weeklyForecast.trend || "Not available"}
+                  />
+                </div>
+
+                <div className="glass-card ai-forecast-chart-card">
+                  <h3>Next 7 Days – Predicted Emissions</h3>
+                  <div className="ai-forecast-chart">
+                    <Line
+                      data={forecastChartData}
+                      options={forecastChartOptions}
+                    />
+                  </div>
+                </div>
+
+                <div className="glass-card ai-forecast-details">
+                  <h3>Forecast Details</h3>
+                  <p>
+                    <strong>Model:</strong> {weeklyForecast.model}
+                  </p>
+                  <p>
+                    <strong>Data source:</strong> Personal activity records from
+                    MongoDB
+                  </p>
+                  <p>
+                    <strong>Previous 7 recorded days:</strong>{" "}
+                    {Number(
+                      weeklyForecast.previous_7_recorded_days_emissions,
+                    ).toFixed(2)}{" "}
+                    kg CO₂
+                  </p>
+                  <p>
+                    <strong>Forecast period:</strong>{" "}
+                    {weeklyForecast.daily_forecast[0]?.date} to{" "}
+                    {
+                      weeklyForecast.daily_forecast[
+                        weeklyForecast.daily_forecast.length - 1
+                      ]?.date
+                    }
+                  </p>
+                  <p className="ai-forecast-note">
+                    These values are estimates, not measured emissions. The
+                    current model uses a 7-day moving average.
+                  </p>
+                </div>
+
+                <div className="glass-card ai-forecast-details">
+                  <h3>🚨 High-Emission Forecast Alerts</h3>
+                  {forecastAlerts.length > 0 ? (
+                    forecastAlerts.map((item) => (
+                      <p key={item.date}>
+                        <strong>{item.date}:</strong>{" "}
+                        {Number(item.predicted_emission).toFixed(2)} kg CO₂ –
+                        above the forecast screening threshold of{" "}
+                        {forecastAlertThreshold.toFixed(2)} kg CO₂.
+                      </p>
+                    ))
+                  ) : (
+                    <p>
+                      No unusually high forecast days were detected by the
+                      current screening threshold.
+                    </p>
+                  )}
+                  <p className="ai-forecast-note">
+                    Alert screening uses the forecast values (mean + 2 standard
+                    deviations); it is a preliminary indicator, not a validated
+                    risk threshold.
+                  </p>
+                </div>
+              </>
+            ) : null}
           </div>
 
           <div className="summary-section travel-dashboard-section">
@@ -961,20 +1524,185 @@ export default function Dashboard() {
 
           <div className="dashboard-middle">
             <div className="glass-card activity-section">
-              <ActivityTable activities={activities} />
+              <ActivityTable activities={filteredActivities} />
             </div>
 
             <div className="glass-card chart-section">
-              <h3>Weekly Emission</h3>
+              <h3>Emission Analysis</h3>
+              <BarChart activities={filteredActivities} />
+            </div>
+          </div>
+          <div className="environment-section">
+            <h2 className="environment-title">📊 Historical Emission Trends</h2>
 
-              <BarChart activities={activities} />
+            <p className="environment-subtitle">
+              Analyze your carbon emissions over different time periods.
+            </p>
+
+            <div className="environment-charts">
+              <div className="glass-card environment-chart-card">
+                <h3>Daily Emission Trends</h3>
+                <div className="environment-chart">
+                  {dailyTrends.labels.length > 0 ? (
+                    <Line data={dailyEmissionData} options={chartOptions} />
+                  ) : (
+                    <p>No daily emission data available.</p>
+                  )}
+                </div>
+              </div>
+              <div className="environment-section">
+                <h2 className="environment-title">
+                  📈 Emission Period Comparison
+                </h2>
+
+                <div className="environment-cards">
+                  {[
+                    { title: "Weekly Comparison", data: weeklyComparison },
+                    { title: "Monthly Comparison", data: monthlyComparison },
+                  ].map((item) => (
+                    <div
+                      className="glass-card environment-card"
+                      key={item.title}
+                    >
+                      <h3>{item.title}</h3>
+
+                      {item.data ? (
+                        <>
+                          <p>Current: {item.data.currentTotal} kg CO₂e</p>
+
+                          <p>Previous: {item.data.previousTotal} kg CO₂e</p>
+
+                          <h3>
+                            {item.data.percentageChange === null
+                              ? "No previous data"
+                              : `${Math.abs(item.data.percentageChange)}% ${
+                                  item.data.percentageChange > 0
+                                    ? "Increase"
+                                    : item.data.percentageChange < 0
+                                      ? "Decrease"
+                                      : "No Change"
+                                }`}
+                          </h3>
+
+                          <p>{item.data.message}</p>
+                        </>
+                      ) : (
+                        <p>Loading comparison data...</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="glass-card environment-chart-card">
+                <h3>Weekly Emission Trends</h3>
+                <div className="environment-chart">
+                  {weeklyTrends.labels.length > 0 ? (
+                    <Line data={weeklyEmissionData} options={chartOptions} />
+                  ) : (
+                    <p>No weekly emission data available.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="glass-card environment-chart-card">
+                <h3>Monthly Emission Trends</h3>
+                <div className="environment-chart">
+                  {monthlyTrends.labels.length > 0 ? (
+                    <Line data={monthlyEmissionData} options={chartOptions} />
+                  ) : (
+                    <p>No monthly emission data available.</p>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
           {/* =================================================
               ENVIRONMENTAL MONITORING
           ================================================= */}
+          {/* ADVANCED ANALYTICS */}
 
+          <div className="environment-section">
+            <h2 className="environment-title">Advanced Emission Analytics</h2>
+
+            <p className="environment-subtitle">
+              Understand your emission patterns and highest-emission activities.
+            </p>
+
+            <div className="environment-cards">
+              {/* CATEGORY BREAKDOWN */}
+
+              <div className="glass-card environment-card">
+                <h3>Category Emission Breakdown</h3>
+
+                {analyticsLoading ? (
+                  <p>Loading category analytics...</p>
+                ) : categoryAnalytics.length > 0 ? (
+                  categoryAnalytics.map((item) => (
+                    <div key={item.category} style={{ marginBottom: "18px" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          marginBottom: "6px",
+                        }}
+                      >
+                        <strong>{item.category}</strong>
+                        <span>{item.emission} kg CO₂e</span>
+                      </div>
+
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "12px",
+                          background: "rgba(255,255,255,0.15)",
+                          borderRadius: "10px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${Math.min(item.percentage, 100)}%`,
+                            height: "100%",
+                            background: "#a8e66c",
+                            borderRadius: "10px",
+                          }}
+                        />
+                      </div>
+
+                      <small>{item.percentage}%</small>
+                    </div>
+                  ))
+                ) : (
+                  <p>No category data available.</p>
+                )}
+              </div>
+
+              {/* TOP 5 ACTIVITIES */}
+
+              <div className="glass-card environment-card">
+                <h3>Top 5 Highest-Emission Activities</h3>
+
+                {analyticsLoading ? (
+                  <p>Loading top activities...</p>
+                ) : topActivities.length > 0 ? (
+                  topActivities.map((item, index) => (
+                    <div key={item.activity} style={{ marginBottom: "18px" }}>
+                      <p>
+                        <strong>
+                          {index + 1}. {item.activity}
+                        </strong>
+                      </p>
+
+                      <h3>{item.emission} kg CO₂e</h3>
+                    </div>
+                  ))
+                ) : (
+                  <p>No activity data available.</p>
+                )}
+              </div>
+            </div>
+          </div>
           <div className="environment-section">
             <h2 className="environment-title">Environmental Monitoring</h2>
 
@@ -1048,7 +1776,57 @@ export default function Dashboard() {
                 )}
               </div>
             </div>
+            <div className="environment-section">
+              <h2 className="environment-title">
+                🌱 Carbon Sustainability Score
+              </h2>
 
+              <div className="environment-cards">
+                <div className="glass-card environment-card">
+                  {carbonScore?.score !== null &&
+                  carbonScore?.score !== undefined ? (
+                    <>
+                      <div className="environment-main-value">
+                        {carbonScore.score}/100
+                      </div>
+
+                      <p>
+                        <strong>Average Daily Emission:</strong>{" "}
+                        {carbonScore.averageDailyEmission} kg CO₂e/day
+                      </p>
+
+                      <p>
+                        <strong>Total Emission:</strong>{" "}
+                        {carbonScore.totalEmission} kg CO₂e
+                      </p>
+
+                      <p>
+                        <strong>Analysis Period:</strong>{" "}
+                        {carbonScore.periodDays} days
+                      </p>
+
+                      <p>
+                        <strong>Rating:</strong>{" "}
+                        {carbonScore.score >= 80
+                          ? "Excellent"
+                          : carbonScore.score >= 60
+                            ? "Good"
+                            : carbonScore.score >= 40
+                              ? "Moderate"
+                              : "Needs Improvement"}
+                      </p>
+
+                      <small>{carbonScore.message}</small>
+                    </>
+                  ) : (
+                    <p>
+                      {carbonScore?.message ||
+                        "Loading carbon sustainability score..."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
             {/* =================================================
                 ENVIRONMENTAL CHARTS
             ================================================= */}
