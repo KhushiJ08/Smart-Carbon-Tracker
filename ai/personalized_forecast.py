@@ -5,10 +5,20 @@ from datetime import date, timedelta
 try:
     history = json.load(sys.stdin)
 
-    if len(history) < 7:
+    if not isinstance(history, list) or len(history) < 7:
         raise ValueError("At least 7 recorded days are required")
 
-    values = [float(item["emission"]) for item in history]
+    history = sorted(history, key=lambda item: item["date"])
+
+    values = []
+
+    for item in history:
+        emission = float(item["emission"])
+
+        if emission < 0:
+            raise ValueError("Emission values cannot be negative")
+
+        values.append(emission)
 
     previous_total = sum(values[-7:])
     predictions = []
@@ -16,6 +26,7 @@ try:
     for _ in range(7):
         recent_values = values[-7:]
         predicted = sum(recent_values) / len(recent_values)
+        predicted = max(0, predicted)
 
         predictions.append(predicted)
         values.append(predicted)
@@ -49,7 +60,8 @@ try:
         "success": True,
         "data_source": "user_mongodb_activity",
         "model": "7-Day Moving Average",
-        "previous_7_recorded_days_emissions": round(previous_total, 2),
+        "forecast_period": "Next 7 Days",
+        "previous_week_emissions": round(previous_total, 2),
         "predicted_week_emissions": round(predicted_total, 2),
         "average_daily_predicted_emissions": round(average_daily, 2),
         "expected_change_percent": round(percentage_change, 2),
