@@ -1,0 +1,26 @@
+{
+    "model_name": "Random Forest Regressor",
+    "purpose": "Daily household electricity consumption forecasting",
+    "dataset": "Household Electric Power Consumption",
+    "data_source": "Kaggle / UCI",
+    "training_records": 1403,
+    "target": "daily_energy_kwh",
+    "features": [
+        "day_of_week",
+        "month",
+        "day_of_year",
+        "lag_1",
+        "lag_7",
+        "lag_14",
+        "rolling_mean_7"
+    ],
+    "forecast_horizon_days": 7,
+    "n_estimators": 200,
+    "max_depth": 10,
+    "random_state": 42,
+    "validation_mae": 4.239729,
+    "validation_rmse": 5.476489,
+    "validation_r2": 0.292992,
+    "backtesting_mae": 4.449068,
+    "backtesting_rmse": 5.259905
+}

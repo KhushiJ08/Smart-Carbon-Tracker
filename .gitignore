@@ -26,3 +26,5 @@ __pycache__/
 # System files
 .DS_Store
 Thumbs.dbclient.zip
+
+ai/datasets/raw/household_power_consumption.txt

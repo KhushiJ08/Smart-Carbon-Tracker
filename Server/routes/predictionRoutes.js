@@ -173,4 +173,51 @@ router.get("/personalized", protect, async (req, res) => {
   }
 });
 
+// AUTHENTIC DATASET-BASED ELECTRICITY FORECAST
+
+router.get("/energy-forecast", (req, res) => {
+  const pythonPath = process.env.PYTHON_PATH || "python";
+
+  const scriptPath = path.join(
+    __dirname,
+    "../../ai/real_energy_forecast_api.py",
+  );
+
+  execFile(
+    pythonPath,
+    [scriptPath],
+    {
+      timeout: 60000,
+      maxBuffer: 1024 * 1024,
+    },
+    (error, stdout, stderr) => {
+      if (error) {
+        console.error("Energy Forecast Error:", stderr || error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Unable to generate electricity forecast",
+        });
+      }
+
+      try {
+        const result = JSON.parse(stdout);
+
+        if (!result.success) {
+          return res.status(500).json(result);
+        }
+
+        return res.status(200).json(result);
+      } catch (parseError) {
+        console.error("Invalid Python output:", stdout);
+
+        return res.status(500).json({
+          success: false,
+          message: "Invalid electricity forecast response",
+        });
+      }
+    },
+  );
+});
+
 module.exports = router;

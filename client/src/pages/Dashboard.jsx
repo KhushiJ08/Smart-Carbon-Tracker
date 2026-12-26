@@ -75,6 +75,9 @@ export default function Dashboard() {
   const [weeklyForecast, setWeeklyForecast] = useState(null);
   const [forecastLoading, setForecastLoading] = useState(true);
   const [forecastError, setForecastError] = useState("");
+  const [energyForecast, setEnergyForecast] = useState(null);
+  const [energyForecastLoading, setEnergyForecastLoading] = useState(true);
+  const [energyForecastError, setEnergyForecastError] = useState("");
 
   const [todayTravelEmission, setTodayTravelEmission] = useState(0);
   const [weeklyTravelEmission, setWeeklyTravelEmission] = useState(0);
@@ -1198,6 +1201,106 @@ export default function Dashboard() {
     loadPersonalizedForecast();
   }, []);
 
+  // =====================================================
+  // HISTORICAL HOUSEHOLD ELECTRICITY FORECAST
+  // =====================================================
+
+  useEffect(() => {
+    const loadEnergyForecast = async () => {
+      try {
+        setEnergyForecastLoading(true);
+        setEnergyForecastError("");
+
+        const response = await axios.get(
+          `${API}/api/predictions/energy-forecast`,
+          { timeout: 60000 },
+        );
+
+        if (
+          response.data?.success &&
+          Array.isArray(response.data.predictions)
+        ) {
+          setEnergyForecast(response.data);
+        } else {
+          setEnergyForecastError(
+            response.data?.message || "Electricity forecast is unavailable.",
+          );
+        }
+      } catch (error) {
+        console.error("Electricity forecast error:", error);
+        setEnergyForecastError(
+          error.response?.data?.message ||
+            "Unable to load the household electricity forecast.",
+        );
+      } finally {
+        setEnergyForecastLoading(false);
+      }
+    };
+
+    loadEnergyForecast();
+  }, []);
+
+  const energyForecastChartData = {
+    labels:
+      energyForecast?.predictions?.map((item) =>
+        new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        }),
+      ) || [],
+    datasets: [
+      {
+        label: "Predicted electricity (kWh)",
+        data:
+          energyForecast?.predictions?.map((item) =>
+            Number(item.predicted_energy_kwh),
+          ) || [],
+        borderColor: "#7CFC8A",
+        backgroundColor: "rgba(124, 252, 138, 0.2)",
+        pointBackgroundColor: "#7CFC8A",
+        pointBorderColor: "#ffffff",
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        borderWidth: 3,
+        tension: 0.3,
+        fill: false,
+      },
+    ],
+  };
+
+  const energyForecastChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: true,
+        position: "top",
+        labels: { color: "#ffffff" },
+      },
+      tooltip: {
+        callbacks: {
+          label: (context) => `${Number(context.parsed.y).toFixed(2)} kWh`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        ticks: { color: "#ffffff" },
+        grid: { color: "rgba(255,255,255,0.1)" },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: "#ffffff" },
+        grid: { color: "rgba(255,255,255,0.1)" },
+        title: {
+          display: true,
+          text: "Electricity consumption (kWh)",
+          color: "#ffffff",
+        },
+      },
+    },
+  };
+
   const forecastChartData = {
     labels:
       weeklyForecast?.daily_forecast?.map((item) =>
@@ -1494,6 +1597,118 @@ export default function Dashboard() {
                 </div>
               </>
             ) : null}
+          </div>
+
+          {/* =================================================
+              HISTORICAL HOUSEHOLD ELECTRICITY FORECAST
+          ================================================= */}
+
+          <div className="environment-section ai-forecast-section">
+            <h2 className="environment-title">
+              ⚡ AI Household Electricity Forecast
+            </h2>
+            <p className="environment-subtitle">
+              A seven-day electricity-consumption forecast from a historical
+              household dataset. This is a separate research demonstration and
+              is not calculated from your personal activity records.
+            </p>
+
+            {energyForecastLoading ? (
+              <div className="glass-card ai-forecast-message">
+                Loading household electricity forecast...
+              </div>
+            ) : energyForecastError ? (
+              <div className="glass-card ai-forecast-message">
+                {energyForecastError}
+              </div>
+            ) : energyForecast ? (
+              <>
+                <div className="summary-section ai-forecast-summary">
+                  <SummaryCard
+                    title="Predicted 7-Day Electricity"
+                    value={`${(energyForecast.predictions || [])
+                      .reduce(
+                        (total, item) =>
+                          total + Number(item.predicted_energy_kwh || 0),
+                        0,
+                      )
+                      .toFixed(2)} kWh`}
+                  />
+                  <SummaryCard
+                    title="Average Daily Electricity"
+                    value={`${(energyForecast.predictions?.length
+                      ? (energyForecast.predictions || []).reduce(
+                          (total, item) =>
+                            total + Number(item.predicted_energy_kwh || 0),
+                          0,
+                        ) / energyForecast.predictions.length
+                      : 0
+                    ).toFixed(2)} kWh`}
+                  />
+                  <SummaryCard
+                    title="Forecast Days"
+                    value={`${energyForecast.predictions?.length || 0} days`}
+                  />
+                </div>
+
+                <div className="glass-card ai-forecast-chart-card">
+                  <h3>Next 7 Days – Predicted Electricity Consumption</h3>
+                  <div className="ai-forecast-chart">
+                    <Line
+                      data={energyForecastChartData}
+                      options={energyForecastChartOptions}
+                    />
+                  </div>
+                </div>
+
+                <div className="glass-card ai-forecast-details">
+                  <h3>Electricity Forecast Details</h3>
+                  <p>
+                    <strong>Model:</strong>{" "}
+                    {energyForecast.model || "Random Forest"}
+                  </p>
+                  <p>
+                    <strong>Dataset:</strong>{" "}
+                    {energyForecast.dataset ||
+                      "Household Electric Power Consumption"}
+                  </p>
+                  <p>
+                    <strong>Dataset location:</strong>{" "}
+                    {energyForecast.location || "France"}
+                  </p>
+                  <p>
+                    <strong>Last historical date:</strong>{" "}
+                    {energyForecast.last_historical_date || "2010-11-25"}
+                  </p>
+                  {energyForecast.predictions?.length > 0 && (
+                    <p>
+                      <strong>Forecast period:</strong>{" "}
+                      {energyForecast.predictions[0].date} to{" "}
+                      {energyForecast.predictions[
+                        energyForecast.predictions.length - 1
+                      ].date}
+                    </p>
+                  )}
+                  <p>
+                    <strong>Carbon conversion:</strong>{" "}
+                    {energyForecast.carbon_conversion_status || "Pending"}
+                  </p>
+                  <p className="ai-forecast-note">
+                    This dataset contains historical electricity measurements
+                    from one household in France (2006–2010). The displayed
+                    forecast dates are historical continuation dates, not a
+                    forecast for the current date. Electricity consumption in
+                    kWh is not the same as carbon emissions. No CO₂ value is
+                    calculated here while the appropriate emission factor is
+                    unverified.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="glass-card ai-forecast-message">
+                No electricity forecast data is available.
+              </div>
+            )}
           </div>
 
           <div className="summary-section travel-dashboard-section">
