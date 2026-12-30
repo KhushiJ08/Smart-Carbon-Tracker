@@ -1,0 +1,13 @@
+{
+  "Make": "TOYOTA",
+  "Model": "COROLLA",
+  "Vehicle Class": "COMPACT",
+  "Engine Size(L)": 1.8,
+  "Cylinders": 4,
+  "Transmission": "AV",
+  "Fuel Type": "X",
+  "Fuel Consumption City (L/100 km)": 8.0,
+  "Fuel Consumption Hwy (L/100 km)": 6.0,
+  "Fuel Consumption Comb (L/100 km)": 7.1,
+  "Fuel Consumption Comb (mpg)": 40
+}

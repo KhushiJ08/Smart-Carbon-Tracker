@@ -473,3 +473,22 @@
     padding: 16px;
   }
 }
+
+input,
+select,
+textarea {
+  color: #222 !important;
+  background-color: #ffffff !important;
+  caret-color: #222 !important;
+}
+
+input::placeholder {
+  color: #777 !important;
+  opacity: 1;
+}
+
+input:focus,
+select:focus {
+  color: #222 !important;
+  outline: 2px solid #a8e994;
+}

@@ -79,6 +79,41 @@ export default function Dashboard() {
   const [energyForecastLoading, setEnergyForecastLoading] = useState(true);
   const [energyForecastError, setEnergyForecastError] = useState("");
 
+  const [transportForm, setTransportForm] = useState({
+    Make: "TOYOTA",
+    Model: "COROLLA",
+    "Vehicle Class": "COMPACT",
+    "Engine Size(L)": "1.8",
+    Cylinders: "4",
+    Transmission: "AV",
+    "Fuel Type": "X",
+    "Fuel Consumption City (L/100 km)": "8.0",
+    "Fuel Consumption Hwy (L/100 km)": "6.0",
+    "Fuel Consumption Comb (L/100 km)": "7.1",
+    "Fuel Consumption Comb (mpg)": "40",
+  });
+  const [transportPrediction, setTransportPrediction] = useState(null);
+  const [transportLoading, setTransportLoading] = useState(false);
+  const [transportError, setTransportError] = useState("");
+
+  const foodProducts = [
+    "Wheat & Rye (Bread)", "Maize (Meal)", "Barley (Beer)", "Oatmeal",
+    "Rice", "Potatoes", "Cassava", "Cane Sugar", "Beet Sugar",
+    "Other Pulses", "Peas", "Nuts", "Groundnuts", "Soymilk", "Tofu",
+    "Soybean Oil", "Palm Oil", "Sunflower Oil", "Rapeseed Oil", "Olive Oil",
+    "Tomatoes", "Onions & Leeks", "Root Vegetables", "Brassicas",
+    "Other Vegetables", "Citrus Fruit", "Bananas", "Apples",
+    "Berries & Grapes", "Wine", "Other Fruit", "Coffee", "Dark Chocolate",
+    "Beef (beef herd)", "Beef (dairy herd)", "Lamb & Mutton", "Pig Meat",
+    "Poultry Meat", "Milk", "Cheese", "Eggs", "Fish (farmed)",
+    "Shrimps (farmed)"
+  ];
+  const [foodProduct, setFoodProduct] = useState("Beef (beef herd)");
+  const [foodQuantity, setFoodQuantity] = useState("0.5");
+  const [foodPrediction, setFoodPrediction] = useState(null);
+  const [foodLoading, setFoodLoading] = useState(false);
+  const [foodError, setFoodError] = useState("");
+
   const [todayTravelEmission, setTodayTravelEmission] = useState(0);
   const [weeklyTravelEmission, setWeeklyTravelEmission] = useState(0);
   const [mostUsedTransport, setMostUsedTransport] = useState("--");
@@ -1393,6 +1428,100 @@ export default function Dashboard() {
       (item) => Number(item.predicted_emission) > forecastAlertThreshold,
     ) || [];
 
+  const handleFoodPrediction = async (event) => {
+    event.preventDefault();
+    setFoodLoading(true);
+    setFoodError("");
+    setFoodPrediction(null);
+
+    const quantity = Number(foodQuantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setFoodError("Please enter a quantity greater than zero.");
+      setFoodLoading(false);
+      return;
+    }
+
+    try {
+      const response = await axios.post(
+        `${API}/api/predictions/food`,
+        { food_product: foodProduct, quantity },
+        { headers: { "Content-Type": "application/json" }, timeout: 30000 },
+      );
+
+      if (response.data?.success) {
+        setFoodPrediction(response.data);
+      } else {
+        setFoodError(response.data?.message || "Food footprint could not be calculated.");
+      }
+    } catch (error) {
+      console.error("Food footprint calculation error:", error);
+      setFoodError(
+        error.response?.data?.message ||
+          "Unable to calculate food footprint. Please check that the backend is running.",
+      );
+    } finally {
+      setFoodLoading(false);
+    }
+  };
+
+  const handleTransportInputChange = (event) => {
+    const { name, value } = event.target;
+    setTransportForm((previous) => ({ ...previous, [name]: value }));
+  };
+
+  const handleTransportPrediction = async (event) => {
+    event.preventDefault();
+    setTransportLoading(true);
+    setTransportError("");
+    setTransportPrediction(null);
+
+    const numericFields = [
+      "Engine Size(L)",
+      "Cylinders",
+      "Fuel Consumption City (L/100 km)",
+      "Fuel Consumption Hwy (L/100 km)",
+      "Fuel Consumption Comb (L/100 km)",
+      "Fuel Consumption Comb (mpg)",
+    ];
+
+    const payload = { ...transportForm };
+    for (const field of numericFields) {
+      payload[field] = Number(payload[field]);
+      if (!Number.isFinite(payload[field]) || payload[field] <= 0) {
+        setTransportError(`Please enter a valid positive value for ${field}.`);
+        setTransportLoading(false);
+        return;
+      }
+    }
+
+    try {
+      const response = await axios.post(
+        `${API}/api/predictions/transport`,
+        payload,
+        { headers: { "Content-Type": "application/json" }, timeout: 30000 },
+      );
+
+      if (
+        response.data?.success &&
+        Number.isFinite(Number(response.data.predicted_co2_emissions))
+      ) {
+        setTransportPrediction(response.data);
+      } else {
+        setTransportError(
+          response.data?.message || "The transport prediction could not be generated.",
+        );
+      }
+    } catch (error) {
+      console.error("Transport prediction error:", error);
+      setTransportError(
+        error.response?.data?.message ||
+          "Unable to generate the transport prediction. Please check that the backend is running.",
+      );
+    } finally {
+      setTransportLoading(false);
+    }
+  };
+
   // =====================================================
   // DASHBOARD
   // =====================================================
@@ -1709,6 +1838,155 @@ export default function Dashboard() {
                 No electricity forecast data is available.
               </div>
             )}
+          </div>
+
+          <div className="environment-section ai-forecast-section">
+            <h2 className="environment-title">🚗 AI Vehicle CO₂ Emission Estimator</h2>
+            <p className="environment-subtitle">
+              Enter vehicle specifications and fuel-consumption details to estimate
+              the vehicle's CO₂ emissions per kilometre using the trained Random
+              Forest model.
+            </p>
+
+            <form className="glass-card" onSubmit={handleTransportPrediction}>
+              <div className="analytics-filter-controls">
+                <div>
+                  <label htmlFor="transport-make">Vehicle Make</label>
+                  <input id="transport-make" name="Make" value={transportForm.Make} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-model">Vehicle Model</label>
+                  <input id="transport-model" name="Model" value={transportForm.Model} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-class">Vehicle Class</label>
+                  <select id="transport-class" name="Vehicle Class" value={transportForm["Vehicle Class"]} onChange={handleTransportInputChange}>
+                    {["COMPACT", "SUV - SMALL", "SUV - STANDARD", "MID-SIZE", "FULL-SIZE", "SUBCOMPACT", "TWO-SEATER", "MINICOMPACT", "MINIVAN", "STATION WAGON - SMALL", "STATION WAGON - MID-SIZE", "PICKUP TRUCK - SMALL", "PICKUP TRUCK - STANDARD", "VAN - CARGO", "VAN - PASSENGER", "SPECIAL PURPOSE VEHICLE"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="transport-engine">Engine Size (L)</label>
+                  <input id="transport-engine" type="number" min="0.1" step="0.1" name="Engine Size(L)" value={transportForm["Engine Size(L)"]} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-cylinders">Cylinders</label>
+                  <input id="transport-cylinders" type="number" min="1" step="1" name="Cylinders" value={transportForm.Cylinders} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-transmission">Transmission</label>
+                  <select id="transport-transmission" name="Transmission" value={transportForm.Transmission} onChange={handleTransportInputChange}>
+                    {["A", "AM", "AS", "AV", "M"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="transport-fuel">Fuel Type</label>
+                  <select id="transport-fuel" name="Fuel Type" value={transportForm["Fuel Type"]} onChange={handleTransportInputChange}>
+                    {["X", "Z", "D", "E", "N"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="transport-city">City Consumption (L/100 km)</label>
+                  <input id="transport-city" type="number" min="0.1" step="0.1" name="Fuel Consumption City (L/100 km)" value={transportForm["Fuel Consumption City (L/100 km)"]} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-highway">Highway Consumption (L/100 km)</label>
+                  <input id="transport-highway" type="number" min="0.1" step="0.1" name="Fuel Consumption Hwy (L/100 km)" value={transportForm["Fuel Consumption Hwy (L/100 km)"]} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-combined">Combined Consumption (L/100 km)</label>
+                  <input id="transport-combined" type="number" min="0.1" step="0.1" name="Fuel Consumption Comb (L/100 km)" value={transportForm["Fuel Consumption Comb (L/100 km)"]} onChange={handleTransportInputChange} required />
+                </div>
+                <div>
+                  <label htmlFor="transport-mpg">Combined Consumption (mpg)</label>
+                  <input id="transport-mpg" type="number" min="1" step="1" name="Fuel Consumption Comb (mpg)" value={transportForm["Fuel Consumption Comb (mpg)"]} onChange={handleTransportInputChange} required />
+                </div>
+              </div>
+
+              <button type="submit" disabled={transportLoading}>
+                {transportLoading ? "Predicting..." : "Predict Vehicle CO₂ Emissions"}
+              </button>
+
+              {transportError && <p role="alert" className="environment-error">{transportError}</p>}
+
+              {transportPrediction && (
+                <div className="environment-cards" style={{ marginTop: "20px" }}>
+                  <div className="glass-card environment-card">
+                    <h3>Predicted Vehicle Emissions</h3>
+                    <div className="environment-main-value">
+                      {Number(transportPrediction.predicted_co2_emissions).toFixed(2)} g/km
+                    </div>
+                    <p><strong>Model:</strong> {transportPrediction.model || "Random Forest Regressor"}</p>
+                    <p className="ai-forecast-note">
+                      This is an estimate based on vehicle specifications and the
+                      Canadian vehicle dataset. It is not a measurement of your
+                      actual journey emissions.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </form>
+          </div>
+
+          <div className="environment-section ai-forecast-section">
+            <h2 className="environment-title">🥗 Food Carbon Footprint Estimator</h2>
+            <p className="environment-subtitle">
+              Select a food product and enter the quantity consumed to estimate its
+              production-related carbon footprint using the food production dataset.
+            </p>
+
+            <form className="glass-card" onSubmit={handleFoodPrediction}>
+              <div className="analytics-filter-controls">
+                <div>
+                  <label htmlFor="food-product">Food Product</label>
+                  <select
+                    id="food-product"
+                    value={foodProduct}
+                    onChange={(event) => setFoodProduct(event.target.value)}
+                  >
+                    {foodProducts.map((product) => (
+                      <option key={product} value={product}>{product}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="food-quantity">Quantity (kg)</label>
+                  <input
+                    id="food-quantity"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={foodQuantity}
+                    onChange={(event) => setFoodQuantity(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <button type="submit" disabled={foodLoading}>
+                {foodLoading ? "Calculating..." : "Calculate Food CO₂ Footprint"}
+              </button>
+
+              {foodError && <p role="alert" className="environment-error">{foodError}</p>}
+
+              {foodPrediction && (
+                <div className="environment-cards" style={{ marginTop: "20px" }}>
+                  <div className="glass-card environment-card">
+                    <h3>Estimated Food Carbon Footprint</h3>
+                    <div className="environment-main-value">
+                      {Number(foodPrediction.predicted_emissions).toFixed(2)} kg CO₂e
+                    </div>
+                    <p><strong>Food:</strong> {foodPrediction.food_product}</p>
+                    <p><strong>Quantity:</strong> {foodPrediction.quantity_kg} kg</p>
+                    <p><strong>Emission factor:</strong> {Number(foodPrediction.emission_factor).toFixed(2)} kg CO₂e/kg</p>
+                    <p className="ai-forecast-note">
+                      This estimate uses the dataset's production-related emission factor.
+                      It represents the selected food quantity, not a measurement of an
+                      individual product or meal.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </form>
           </div>
 
           <div className="summary-section travel-dashboard-section">
